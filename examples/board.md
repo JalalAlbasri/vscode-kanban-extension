@@ -1,34 +1,54 @@
----
-kanban-plugin: board
-cssclasses:
-  - phoenix-kanban
----
+# v0.1-polish
 
-# video-sprint
+## inbox
 
-## docs
+- [ ] Tighten empty-card edit placeholder behavior [plan](plans/empty-card-edit-placeholder.md) #ux #editing
+- [ ] Verify click-away save does not conflict with card menu actions [plan](plans/click-away-save-menu.md) #editing #regression
 
-- [ ] Full architecture documentation review and update #video-sprint [[details/full-architecture]]
+## doing
 
-## Config
+- [ ] Package local development workflow
+	document Extension Development Host launch steps
+	document local VSIX install path once packaging exists
+	[plan](plans/local-development-workflow.md) #docs #packaging
+- [ ] Review drag placeholder sizing across card heights [plan](plans/drag-placeholder-sizing.md) #drag-drop #ux
 
-- [ ] Upgrade characters config -- count, partial cast, property freedom #upgrade #video-sprint [[details/characters-config]]
-- [ ] Platform-specific creative patterns and guidance #upgrade #video-sprint
+## review
 
-## Video
+- [ ] Confirm canonical board format in README and AGENTS files [plan](plans/canonical-board-format.md) #docs #agents
 
-- [x] Sora prompt writing research and prompt revision #video-sprint [[details/sora-prompt]]
-- [ ] Test timelapse video generation and upgrade config if required #upgrade #video-sprint
+## done
+
+- [x] Rename card link label to plan [plan](plans/rename-plan-link.md) #format #v0-1
+- [x] Add new card at top and immediately enter edit mode [plan](plans/add-card-top-edit.md) #editing #v0-1
+
+# v0.2-foundation
+
+## inbox
+
+- [ ] Add explicit save and cancel controls for inline card editing [plan](plans/edit-save-cancel-controls.md) #editing #ux
+- [ ] Create a local packaging script for manual installation [plan](plans/local-package-script.md) #packaging
+
+## ready
+
+- [ ] Decide plan-file creation workflow
+	keep extension behavior minimal
+	document optional agent workflow separately
+	[plan](plans/plan-file-workflow.md) #plans #agents
+- [ ] Add keyboard navigation for cards and lists [plan](plans/keyboard-navigation.md) #accessibility #ux
+
+## later
+
+- [ ] Consider configurable board filename conventions [plan](plans/board-filename-conventions.md) #settings
+- [ ] Explore test harness for parser and serializer round trips [plan](plans/parser-round-trip-tests.md) #testing
 
 # backlog
 
-## Script
+## ideas
 
-- [ ] Align script-openai prompt with creative hierarchy -- schema emission order + decision priority section #video-sprint [[details/script-openai-prompt]]
-- [ ] Dialogue support #upgrade #video-sprint
+- [ ] Support optional card filtering by tag [plan](plans/tag-filtering.md) #ideas #tags
+- [ ] Add command to create a plan file from the selected card [plan](plans/create-plan-command.md) #ideas #plans
 
-%% kanban:settings
-```
-{"kanban-plugin":"board"}
-```
-%%
+## parked
+
+- [x] Preserve multiline card text during drag and checkbox saves [plan](plans/preserve-multiline-cards.md) #regression #done

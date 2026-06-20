@@ -2,7 +2,7 @@
   "name": "vscode-markdown-kanban",
   "displayName": "Markdown Kanban",
   "description": "Render and edit markdown kanban boards in VS Code.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "local",
   "license": "MIT",
   "engines": {
@@ -13,7 +13,9 @@
   ],
   "main": "./src/extension.js",
   "activationEvents": [
-    "onCommand:markdownKanban.openBoard"
+    "onCommand:markdownKanban.openBoard",
+    "onCommand:markdownKanban.openSource",
+    "onCommand:markdownKanban.refreshBoard"
   ],
   "contributes": {
     "commands": [
@@ -21,6 +23,18 @@
         "command": "markdownKanban.openBoard",
         "title": "Open as Kanban Board",
         "category": "Markdown Kanban"
+      },
+      {
+        "command": "markdownKanban.openSource",
+        "title": "Open Markdown",
+        "category": "Markdown Kanban",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "markdownKanban.refreshBoard",
+        "title": "Refresh Board",
+        "category": "Markdown Kanban",
+        "icon": "$(refresh)"
       }
     ],
     "menus": {
@@ -29,6 +43,16 @@
           "command": "markdownKanban.openBoard",
           "when": "resourceExtname == .md",
           "group": "navigation"
+        },
+        {
+          "command": "markdownKanban.openSource",
+          "when": "markdownKanban.active",
+          "group": "navigation@1"
+        },
+        {
+          "command": "markdownKanban.refreshBoard",
+          "when": "markdownKanban.active",
+          "group": "navigation@2"
         }
       ],
       "explorer/context": [
@@ -52,7 +76,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Frontmatter keys to read from linked markdown detail files."
+          "description": "Frontmatter keys to read from linked markdown plan files."
         }
       }
     }

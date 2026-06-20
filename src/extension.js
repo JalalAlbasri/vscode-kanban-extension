@@ -5,6 +5,12 @@ const VIEW_TYPE = 'markdownKanban.board';
 
 function activate(context) {
   const sessions = new Map();
+  let activeSession = null;
+
+  const setActiveSession = (session) => {
+    activeSession = session;
+    vscode.commands.executeCommand('setContext', 'markdownKanban.active', !!session);
+  };
 
   context.subscriptions.push(
     vscode.commands.registerCommand('markdownKanban.openBoard', async (resource) => {
@@ -28,8 +34,30 @@ function activate(context) {
       }
 
       const session = new BoardSession(context, uri, () => sessions.delete(key));
+      session.onActiveChange = (isActive) => {
+        if (isActive) {
+          setActiveSession(session);
+        } else if (activeSession === session) {
+          setActiveSession(null);
+        }
+      };
       sessions.set(key, session);
       await session.reload();
+      setActiveSession(session);
+    }),
+    vscode.commands.registerCommand('markdownKanban.openSource', async () => {
+      if (!activeSession) {
+        vscode.window.showWarningMessage('No active kanban board.');
+        return;
+      }
+      await activeSession.openSource();
+    }),
+    vscode.commands.registerCommand('markdownKanban.refreshBoard', async () => {
+      if (!activeSession) {
+        vscode.window.showWarningMessage('No active kanban board.');
+        return;
+      }
+      await activeSession.reload();
     })
   );
 }
@@ -41,6 +69,7 @@ class BoardSession {
     this.context = context;
     this.uri = uri;
     this.onDispose = onDispose;
+    this.onActiveChange = null;
     this.disposables = [];
     this.lastInternalWrite = 0;
 
@@ -57,6 +86,9 @@ class BoardSession {
 
     this.panel.webview.html = this.getHtml();
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
+    this.panel.onDidChangeViewState((event) => {
+      this.onActiveChange?.(event.webviewPanel.active);
+    }, null, this.disposables);
     this.panel.webview.onDidReceiveMessage((message) => this.handleMessage(message), null, this.disposables);
 
     const folder = vscode.workspace.getWorkspaceFolder(uri);
@@ -77,6 +109,7 @@ class BoardSession {
     while (this.disposables.length) {
       this.disposables.pop().dispose();
     }
+    this.onActiveChange?.(false);
     this.onDispose();
   }
 
@@ -87,7 +120,7 @@ class BoardSession {
       } else if (message?.type === 'openLink') {
         await this.openLink(message.target);
       } else if (message?.type === 'openSource') {
-        await vscode.window.showTextDocument(this.uri, vscode.ViewColumn.One);
+        await this.openSource();
       } else if (message?.type === 'reload') {
         await this.reload();
       }
@@ -109,22 +142,26 @@ class BoardSession {
     const bytes = await vscode.workspace.fs.readFile(this.uri);
     const text = Buffer.from(bytes).toString('utf8');
     const metadataKeys = getMetadataKeys(this.uri);
-    const detailMetadata = await collectDetailMetadata(this.uri, text, metadataKeys);
+    const planMetadata = await collectPlanMetadata(this.uri, text, metadataKeys);
 
     this.post({
       type: 'load',
       fileName: path.basename(this.uri.fsPath),
       text,
       metadataKeys,
-      detailMetadata,
+      planMetadata,
     });
   }
 
   async save(text) {
     this.lastInternalWrite = Date.now();
     await vscode.workspace.fs.writeFile(this.uri, Buffer.from(text, 'utf8'));
-    const detailMetadata = await collectDetailMetadata(this.uri, text, getMetadataKeys(this.uri));
-    this.post({ type: 'saved', detailMetadata });
+    const planMetadata = await collectPlanMetadata(this.uri, text, getMetadataKeys(this.uri));
+    this.post({ type: 'saved', planMetadata });
+  }
+
+  async openSource() {
+    await vscode.window.showTextDocument(this.uri, vscode.ViewColumn.One);
   }
 
   async openLink(rawTarget) {
@@ -181,9 +218,9 @@ function getMetadataKeys(uri) {
   return ['id', 'status', 'priority'];
 }
 
-async function collectDetailMetadata(boardUri, boardText, metadataKeys) {
+async function collectPlanMetadata(boardUri, boardText, metadataKeys) {
   const result = {};
-  const links = extractBoardLinks(boardText);
+  const links = extractBoardPlanLinks(boardText);
 
   await Promise.all(
     links.map(async (target) => {
@@ -216,18 +253,16 @@ async function collectDetailMetadata(boardUri, boardText, metadataKeys) {
   return result;
 }
 
-function extractBoardLinks(text) {
+function extractBoardPlanLinks(text) {
   const links = new Set();
   let match;
-  const wiki = /!?\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g;
-  const markdown = /!?\[[^\]]*\]\(([^)#]+)(?:#[^)]+)?\)/g;
-
-  while ((match = wiki.exec(text))) {
-    links.add(match[1].trim());
-  }
+  const markdown = /!?\[([^\]]*)\]\(([^)#]+)(?:#[^)]+)?\)/g;
 
   while ((match = markdown.exec(text))) {
-    const target = decodeURIComponent(match[1].trim());
+    const label = String(match[1] || '').trim().toLowerCase();
+    if (label !== 'plan') continue;
+
+    const target = decodeURIComponent(match[2].trim());
     if (!/^[a-z][a-z0-9+.-]*:/i.test(target)) {
       links.add(target);
     }
@@ -257,9 +292,6 @@ async function resolveMarkdownLink(boardUri, rawTarget) {
 
 function cleanLinkTarget(value) {
   return String(value)
-    .replace(/^!?\[\[/, '')
-    .replace(/\]\]$/, '')
-    .split('|')[0]
     .split('#')[0]
     .trim();
 }
