@@ -1,0 +1,64 @@
+{
+  "name": "vscode-markdown-kanban",
+  "displayName": "Markdown Kanban",
+  "description": "Render and edit markdown kanban boards in VS Code.",
+  "version": "0.0.1",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onCommand:markdownKanban.openBoard"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "markdownKanban.openBoard",
+        "title": "Open as Kanban Board",
+        "category": "Markdown Kanban"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "markdownKanban.openBoard",
+          "when": "resourceExtname == .md",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "markdownKanban.openBoard",
+          "when": "resourceExtname == .md",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Markdown Kanban",
+      "properties": {
+        "markdownKanban.metadataKeys": {
+          "type": "array",
+          "default": [
+            "id",
+            "status",
+            "priority"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Frontmatter keys to read from linked markdown detail files."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check": "node --check src/extension.js && node --check media/board.js"
+  },
+  "devDependencies": {}
+}

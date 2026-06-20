@@ -1,0 +1,370 @@
+const path = require('path');
+const vscode = require('vscode');
+
+const VIEW_TYPE = 'markdownKanban.board';
+
+function activate(context) {
+  const sessions = new Map();
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('markdownKanban.openBoard', async (resource) => {
+      const uri = resource || vscode.window.activeTextEditor?.document.uri;
+
+      if (!uri) {
+        vscode.window.showWarningMessage('Open a markdown board first.');
+        return;
+      }
+
+      if (uri.scheme !== 'file' || path.extname(uri.fsPath).toLowerCase() !== '.md') {
+        vscode.window.showWarningMessage('Markdown Kanban can only open local .md files.');
+        return;
+      }
+
+      const key = uri.toString();
+      const existing = sessions.get(key);
+      if (existing) {
+        existing.reveal();
+        return;
+      }
+
+      const session = new BoardSession(context, uri, () => sessions.delete(key));
+      sessions.set(key, session);
+      await session.reload();
+    })
+  );
+}
+
+function deactivate() {}
+
+class BoardSession {
+  constructor(context, uri, onDispose) {
+    this.context = context;
+    this.uri = uri;
+    this.onDispose = onDispose;
+    this.disposables = [];
+    this.lastInternalWrite = 0;
+
+    this.panel = vscode.window.createWebviewPanel(
+      VIEW_TYPE,
+      `Kanban: ${path.basename(uri.fsPath)}`,
+      vscode.ViewColumn.Beside,
+      {
+        enableScripts: true,
+        retainContextWhenHidden: true,
+        localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'media')],
+      }
+    );
+
+    this.panel.webview.html = this.getHtml();
+    this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
+    this.panel.webview.onDidReceiveMessage((message) => this.handleMessage(message), null, this.disposables);
+
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
+    if (folder) {
+      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, '**/*.md'));
+      watcher.onDidChange((changed) => this.handleFileChange(changed), null, this.disposables);
+      watcher.onDidCreate((changed) => this.handleFileChange(changed), null, this.disposables);
+      watcher.onDidDelete((changed) => this.handleFileChange(changed), null, this.disposables);
+      this.disposables.push(watcher);
+    }
+  }
+
+  reveal() {
+    this.panel.reveal(vscode.ViewColumn.Beside);
+  }
+
+  dispose() {
+    while (this.disposables.length) {
+      this.disposables.pop().dispose();
+    }
+    this.onDispose();
+  }
+
+  async handleMessage(message) {
+    try {
+      if (message?.type === 'save') {
+        await this.save(message.text || '');
+      } else if (message?.type === 'openLink') {
+        await this.openLink(message.target);
+      } else if (message?.type === 'openSource') {
+        await vscode.window.showTextDocument(this.uri, vscode.ViewColumn.One);
+      } else if (message?.type === 'reload') {
+        await this.reload();
+      }
+    } catch (error) {
+      const text = String(error?.message || error);
+      vscode.window.showErrorMessage(`Markdown Kanban: ${text}`);
+      this.post({ type: 'error', message: text });
+    }
+  }
+
+  async handleFileChange(changed) {
+    if (changed.toString() === this.uri.toString() && Date.now() - this.lastInternalWrite < 500) {
+      return;
+    }
+    await this.reload();
+  }
+
+  async reload() {
+    const bytes = await vscode.workspace.fs.readFile(this.uri);
+    const text = Buffer.from(bytes).toString('utf8');
+    const metadataKeys = getMetadataKeys(this.uri);
+    const detailMetadata = await collectDetailMetadata(this.uri, text, metadataKeys);
+
+    this.post({
+      type: 'load',
+      fileName: path.basename(this.uri.fsPath),
+      text,
+      metadataKeys,
+      detailMetadata,
+    });
+  }
+
+  async save(text) {
+    this.lastInternalWrite = Date.now();
+    await vscode.workspace.fs.writeFile(this.uri, Buffer.from(text, 'utf8'));
+    const detailMetadata = await collectDetailMetadata(this.uri, text, getMetadataKeys(this.uri));
+    this.post({ type: 'saved', detailMetadata });
+  }
+
+  async openLink(rawTarget) {
+    if (!rawTarget || typeof rawTarget !== 'string') return;
+
+    if (/^[a-z][a-z0-9+.-]*:/i.test(rawTarget)) {
+      await vscode.env.openExternal(vscode.Uri.parse(rawTarget));
+      return;
+    }
+
+    const resolved = await resolveMarkdownLink(this.uri, rawTarget);
+    if (!resolved) {
+      vscode.window.showWarningMessage(`Could not resolve ${rawTarget}`);
+      return;
+    }
+
+    await vscode.window.showTextDocument(resolved, vscode.ViewColumn.Beside);
+  }
+
+  post(message) {
+    this.panel.webview.postMessage(message);
+  }
+
+  getHtml() {
+    const webview = this.panel.webview;
+    const nonce = getNonce();
+    const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'board.css'));
+    const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'board.js'));
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+  <link href="${styleUri}" rel="stylesheet">
+  <title>Markdown Kanban</title>
+</head>
+<body>
+  <main id="app" class="mkb-app">
+    <div class="mkb-loading">Loading board...</div>
+  </main>
+  <script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+</html>`;
+  }
+}
+
+function getMetadataKeys(uri) {
+  const configured = vscode.workspace.getConfiguration('markdownKanban', uri).get('metadataKeys');
+  if (Array.isArray(configured) && configured.every((key) => typeof key === 'string')) {
+    return configured;
+  }
+  return ['id', 'status', 'priority'];
+}
+
+async function collectDetailMetadata(boardUri, boardText, metadataKeys) {
+  const result = {};
+  const links = extractBoardLinks(boardText);
+
+  await Promise.all(
+    links.map(async (target) => {
+      const resolved = await resolveMarkdownLink(boardUri, target);
+      if (!resolved) return;
+
+      try {
+        const bytes = await vscode.workspace.fs.readFile(resolved);
+        const frontmatter = parseFrontmatter(Buffer.from(bytes).toString('utf8'));
+        const values = {};
+
+        for (const key of metadataKeys) {
+          if (frontmatter[key] !== undefined) {
+            values[key] = frontmatter[key];
+          }
+        }
+
+        for (const alias of getLinkAliases(target, boardUri, resolved)) {
+          result[alias] = {
+            path: vscode.workspace.asRelativePath(resolved, false),
+            values,
+          };
+        }
+      } catch {
+        // Missing metadata is non-fatal.
+      }
+    })
+  );
+
+  return result;
+}
+
+function extractBoardLinks(text) {
+  const links = new Set();
+  let match;
+  const wiki = /!?\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g;
+  const markdown = /!?\[[^\]]*\]\(([^)#]+)(?:#[^)]+)?\)/g;
+
+  while ((match = wiki.exec(text))) {
+    links.add(match[1].trim());
+  }
+
+  while ((match = markdown.exec(text))) {
+    const target = decodeURIComponent(match[1].trim());
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(target)) {
+      links.add(target);
+    }
+  }
+
+  return Array.from(links);
+}
+
+async function resolveMarkdownLink(boardUri, rawTarget) {
+  const target = cleanLinkTarget(rawTarget);
+  if (!target) return null;
+
+  const withExtension = path.extname(target) ? target : `${target}.md`;
+  const direct = vscode.Uri.file(path.resolve(path.dirname(boardUri.fsPath), withExtension));
+  if (await uriExists(direct)) return direct;
+
+  const basename = path.basename(withExtension);
+  const matches = await vscode.workspace.findFiles(`**/${escapeGlob(basename)}`, '**/node_modules/**', 50);
+  const normalizedTarget = normalizeLinkKey(withExtension);
+
+  return (
+    matches.find((uri) => normalizeLinkKey(vscode.workspace.asRelativePath(uri, false)).endsWith(normalizedTarget)) ||
+    matches[0] ||
+    null
+  );
+}
+
+function cleanLinkTarget(value) {
+  return String(value)
+    .replace(/^!?\[\[/, '')
+    .replace(/\]\]$/, '')
+    .split('|')[0]
+    .split('#')[0]
+    .trim();
+}
+
+async function uriExists(uri) {
+  try {
+    await vscode.workspace.fs.stat(uri);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getLinkAliases(rawTarget, boardUri, resolvedUri) {
+  const cleaned = cleanLinkTarget(rawTarget);
+  const withExtension = path.extname(cleaned) ? cleaned : `${cleaned}.md`;
+  const relativeResolved = vscode.workspace.asRelativePath(resolvedUri, false);
+  const relativeFromBoard = path.relative(path.dirname(boardUri.fsPath), resolvedUri.fsPath);
+
+  return Array.from(
+    new Set(
+      [cleaned, withExtension, relativeResolved, relativeFromBoard, path.basename(cleaned), path.basename(withExtension)]
+        .map(normalizeLinkKey)
+        .filter(Boolean)
+    )
+  );
+}
+
+function parseFrontmatter(text) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  if (lines[0] !== '---') return {};
+
+  const result = {};
+  let currentArrayKey = null;
+
+  for (let index = 1; index < lines.length; index++) {
+    const line = lines[index];
+    if (line === '---') break;
+
+    const arrayItem = line.match(/^\s*-\s+(.*)$/);
+    if (arrayItem && currentArrayKey) {
+      result[currentArrayKey].push(parseFrontmatterValue(arrayItem[1]));
+      continue;
+    }
+
+    const keyValue = line.match(/^([A-Za-z0-9_.-]+):\s*(.*)$/);
+    if (!keyValue) {
+      currentArrayKey = null;
+      continue;
+    }
+
+    const [, key, raw] = keyValue;
+    if (raw === '') {
+      result[key] = [];
+      currentArrayKey = key;
+    } else {
+      result[key] = parseFrontmatterValue(raw);
+      currentArrayKey = null;
+    }
+  }
+
+  return result;
+}
+
+function parseFrontmatterValue(raw) {
+  const value = raw.trim();
+  if (!value) return '';
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(value)) return Number(value);
+  if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+    return value.slice(1, -1);
+  }
+  if (value.startsWith('[') && value.endsWith(']')) {
+    return value
+      .slice(1, -1)
+      .split(',')
+      .map((part) => parseFrontmatterValue(part))
+      .filter((part) => part !== '');
+  }
+  return value;
+}
+
+function normalizeLinkKey(value) {
+  return String(value)
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/\.md$/i, '')
+    .toLowerCase();
+}
+
+function escapeGlob(value) {
+  return value.replace(/[{}[\]*?]/g, (char) => `[${char}]`);
+}
+
+function getNonce() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let value = '';
+  for (let index = 0; index < 32; index++) {
+    value += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return value;
+}
+
+module.exports = {
+  activate,
+  deactivate,
+};
