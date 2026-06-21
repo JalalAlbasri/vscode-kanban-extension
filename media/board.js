@@ -8,21 +8,29 @@ const state = {
   planMetadata: {},
   cardFooterMetadataKeys: [],
   collapsedSprints: new Set(),
+  openSprintMenu: null,
   drag: null,
   editingCard: null,
+  editingList: null,
   saveTimer: 0,
 };
 
+const sprintColors = [
+  { id: 'red', value: '#ff453a' },
+  { id: 'orange', value: '#ff9f0a' },
+  { id: 'yellow', value: '#ffd60a' },
+  { id: 'green', value: '#30d158' },
+  { id: 'sky', value: '#64d2ff' },
+  { id: 'blue', value: '#0a84ff' },
+  { id: 'purple', value: '#bf5af2' },
+];
+
 // Bootstrap Icons SVG paths, bundled inline to keep the webview dependency-free.
 const bootstrapIcons = {
-  'check-lg':
-    '<path d="M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425z"/>',
   'chevron-down':
     '<path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>',
   'chevron-right':
     '<path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>',
-  'grip-vertical':
-    '<path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0m0 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0m0 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0M11 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0m0 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0m0 6a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/>',
   'plus-lg':
     '<path fill-rule="evenodd" d="M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2"/>',
   'three-dots':
@@ -70,7 +78,7 @@ function parseBoard(text) {
 
   const ensureSprint = () => {
     if (!currentSprint) {
-      currentSprint = { id: '', title: 'Kanban', lists: [] };
+      currentSprint = { id: '', title: 'Kanban', color: '', lists: [] };
       board.sprints.push(currentSprint);
     }
     return currentSprint;
@@ -83,7 +91,7 @@ function parseBoard(text) {
     const task = line.match(/^\s*[-+*]\s+\[([^\]])\]\s?(.*)$/);
 
     if (h1) {
-      currentSprint = { id: '', title: h1[1].trim(), lists: [] };
+      currentSprint = { id: '', ...parseSprintHeading(h1[1]), lists: [] };
       board.sprints.push(currentSprint);
       currentList = null;
       continue;
@@ -110,9 +118,18 @@ function parseBoard(text) {
     }
   }
 
-  if (!board.sprints.length) board.sprints.push({ id: '', title: 'Kanban', lists: [] });
+  if (!board.sprints.length) board.sprints.push({ id: '', title: 'Kanban', color: '', lists: [] });
   refreshIds(board);
   return board;
+}
+
+function parseSprintHeading(rawTitle) {
+  const match = String(rawTitle || '').match(/^(.*?)\s*<!--\s*mkb-color:\s*([a-z0-9_-]+)\s*-->\s*$/i);
+  const color = match && sprintColors.some((option) => option.id === match[2]) ? match[2] : '';
+  return {
+    title: String(match ? match[1] : rawTitle).trim(),
+    color,
+  };
 }
 
 function makeCard(check, contentLines) {
@@ -224,7 +241,7 @@ function serializeBoard(board) {
   if (board.frontmatterLines.length) lines.push(...board.frontmatterLines, '');
 
   board.sprints.forEach((sprint) => {
-    lines.push(`# ${sprint.title}`, '');
+    lines.push(`# ${serializeSprintHeading(sprint)}`, '');
     sprint.lists.forEach((list) => {
       lines.push(`## ${list.title}`, '');
       list.cards.forEach((card) => {
@@ -236,6 +253,12 @@ function serializeBoard(board) {
 
   trimBlankEnd(lines);
   return `${lines.join('\n')}\n`;
+}
+
+function serializeSprintHeading(sprint) {
+  const title = String(sprint.title || '').trim() || 'Kanban';
+  if (!sprint.color) return title;
+  return `${title} <!-- mkb-color: ${sprint.color} -->`;
 }
 
 function icon(name, className = '') {
@@ -258,6 +281,7 @@ function render(scrollSnapshot) {
   bindEvents();
   restoreScrollSnapshot(scrollSnapshot);
   focusEditingCard();
+  focusEditingList();
 }
 
 function captureScrollSnapshot() {
@@ -312,12 +336,16 @@ function restoreScrollSnapshot(snapshot) {
 function renderSprint(sprint, sprintIndex) {
   const collapsed = state.collapsedSprints.has(sprint.id);
   const cardCount = sprint.lists.reduce((sum, list) => sum + list.cards.length, 0);
+  const color = getSprintColorValue(sprint.color);
 
   return `
-    <section class="mkb-sprint ${collapsed ? 'is-collapsed' : ''}" data-sprint-index="${sprintIndex}" data-sprint-id="${sprint.id}">
+    <section class="mkb-sprint ${collapsed ? 'is-collapsed' : ''}" data-sprint-index="${sprintIndex}" data-sprint-id="${sprint.id}" ${color ? `style="--mkb-sprint-color: ${escapeAttribute(color)};"` : ''}>
       <header class="mkb-sprint-header">
         <button type="button" class="mkb-icon-button" data-action="toggle-sprint" aria-label="Toggle sprint">${icon(collapsed ? 'chevron-right' : 'chevron-down')}</button>
-        <div class="mkb-sprint-title">${escapeHtml(sprint.title)}</div>
+        <div class="mkb-sprint-title-wrap">
+          <button type="button" class="mkb-sprint-title" data-action="toggle-sprint-menu" data-sprint-index="${sprintIndex}" aria-label="Edit sprint">${escapeHtml(sprint.title)}</button>
+          ${renderSprintMenu(sprint, sprintIndex)}
+        </div>
         <div class="mkb-sprint-count">${sprint.lists.length} lists &middot; ${cardCount} cards</div>
       </header>
       ${
@@ -331,15 +359,45 @@ function renderSprint(sprint, sprintIndex) {
   `;
 }
 
-function renderList(list, sprintIndex, listIndex) {
+function renderSprintMenu(sprint, sprintIndex) {
+  const isOpen = state.openSprintMenu === sprint.id;
+  const defaultSwatch = `<button type="button" class="mkb-sprint-color is-default ${!sprint.color ? 'is-selected' : ''}" data-action="select-sprint-color" data-sprint-index="${sprintIndex}" data-sprint-color="" aria-label="Default sprint color"></button>`;
+
   return `
-    <section class="mkb-list" data-list-path="${sprintIndex}:${listIndex}">
-      <header class="mkb-list-header" draggable="true" data-drag-list="${sprintIndex}:${listIndex}">
-        <span class="mkb-grip">${icon('grip-vertical')}</span>
-        <h2>${escapeHtml(list.title)}</h2>
-        <button type="button" class="mkb-list-add-card" data-action="add-card" data-list-path="${sprintIndex}:${listIndex}" aria-label="Add card">${icon('plus-lg')}</button>
+    <div class="mkb-sprint-menu" ${isOpen ? '' : 'hidden'}>
+      <input class="mkb-sprint-title-input" data-sprint-title-input="${sprintIndex}" value="${escapeAttribute(sprint.title)}" aria-label="Sprint title">
+      <div class="mkb-sprint-colors" aria-label="Sprint color">
+        ${defaultSwatch}
+        ${sprintColors
+          .map(
+            (option) =>
+              `<button type="button" class="mkb-sprint-color ${sprint.color === option.id ? 'is-selected' : ''}" style="--mkb-swatch-color: ${escapeAttribute(option.value)};" data-action="select-sprint-color" data-sprint-index="${sprintIndex}" data-sprint-color="${escapeAttribute(option.id)}" aria-label="${escapeAttribute(option.id)} sprint color"></button>`
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+}
+
+function getSprintColorValue(colorId) {
+  return sprintColors.find((option) => option.id === colorId)?.value || '';
+}
+
+function renderList(list, sprintIndex, listIndex) {
+  const listPath = `${sprintIndex}:${listIndex}`;
+  const isEditing = state.editingList === listPath;
+
+  return `
+    <section class="mkb-list" data-list-path="${listPath}">
+      <header class="mkb-list-header" draggable="${isEditing ? 'false' : 'true'}" data-drag-list="${listPath}">
+        ${
+          isEditing
+            ? `<input class="mkb-list-title-input" data-list-title-input="${listPath}" value="${escapeAttribute(list.title)}" aria-label="List title">`
+            : `<h2 data-edit-list-title="${listPath}" title="Double-click to rename list">${escapeHtml(list.title)}</h2>`
+        }
+        <button type="button" class="mkb-list-add-card" data-action="add-card" data-list-path="${listPath}" aria-label="Add card">${icon('plus-lg')}</button>
       </header>
-      <div class="mkb-card-stack" data-card-stack="${sprintIndex}:${listIndex}">
+      <div class="mkb-card-stack" data-card-stack="${listPath}">
         ${list.cards.map((card, cardIndex) => renderCard(card, sprintIndex, listIndex, cardIndex)).join('')}
       </div>
     </section>
@@ -355,7 +413,7 @@ function renderCard(card, sprintIndex, listIndex, cardIndex) {
   return `
     <article class="mkb-card ${checked ? 'is-complete' : ''} ${isEditing ? 'is-editing' : ''}" draggable="${isEditing ? 'false' : 'true'}" data-card-path="${cardPath}">
       <div class="mkb-card-main">
-        <button type="button" class="mkb-checkbox ${checked ? 'is-checked' : ''}" data-action="toggle-card" data-card-path="${cardPath}" aria-label="Toggle card">${checked ? icon('check-lg', 'mkb-checkbox-check') : ''}</button>
+        <button type="button" class="mkb-checkbox ${checked ? 'is-checked' : ''}" data-action="toggle-card" data-card-path="${cardPath}" aria-label="Toggle card"></button>
         ${isEditing ? renderCardTitleEditor(card, cardPath) : renderCardTitle(card, cardPath)}
         <div class="mkb-card-actions">
           <button type="button" class="mkb-card-menu" data-action="toggle-card-menu" data-card-path="${cardPath}" aria-label="Card actions" aria-haspopup="menu" aria-expanded="false">${icon('three-dots')}</button>
@@ -419,8 +477,17 @@ function bindEvents() {
     element.addEventListener('click', handleCardTitleEditRequest);
     element.addEventListener('dblclick', handleCardTitleEditRequest);
   });
+  app.querySelectorAll('[data-edit-list-title]').forEach((element) => {
+    element.addEventListener('dblclick', handleListTitleEditRequest);
+  });
   app.querySelectorAll('[data-card-edit-input]').forEach((element) => {
     element.addEventListener('keydown', handleCardTitleInputKeyDown);
+  });
+  app.querySelectorAll('[data-list-title-input]').forEach((element) => {
+    element.addEventListener('keydown', handleListTitleInputKeyDown);
+  });
+  app.querySelectorAll('[data-sprint-title-input]').forEach((element) => {
+    element.addEventListener('keydown', handleSprintTitleInputKeyDown);
   });
   app.querySelectorAll('[data-open-link]').forEach((element) => {
     element.addEventListener('click', (event) => {
@@ -442,6 +509,7 @@ function handleAction(event) {
   const target = event.currentTarget;
   const action = target.dataset.action;
   commitCardTitleEditIfOutside(target, { renderAfter: false });
+  commitListTitleEditIfOutside(target, { renderAfter: false });
 
   if (action === 'open-source') vscode.postMessage({ type: 'openSource' });
   else if (action === 'reload') vscode.postMessage({ type: 'reload' });
@@ -450,6 +518,17 @@ function handleAction(event) {
     if (state.collapsedSprints.has(sprint.id)) state.collapsedSprints.delete(sprint.id);
     else state.collapsedSprints.add(sprint.id);
     render(captureScrollSnapshot());
+  } else if (action === 'toggle-sprint-menu') {
+    event.stopPropagation();
+    closeCardMenus();
+    toggleSprintMenu(Number(target.dataset.sprintIndex));
+  } else if (action === 'select-sprint-color') {
+    event.stopPropagation();
+    commitSprintTitleInput(target.closest('.mkb-sprint-menu'));
+    const sprint = state.board.sprints[Number(target.dataset.sprintIndex)];
+    if (!sprint) return;
+    sprint.color = target.dataset.sprintColor || '';
+    saveAndRender();
   } else if (action === 'toggle-card') {
     const card = getCard(target.dataset.cardPath);
     card.check = card.check === ' ' ? 'x' : ' ';
@@ -515,6 +594,51 @@ function commitCardTitleEditIfOutside(target, options) {
   return true;
 }
 
+function handleListTitleEditRequest(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  startListTitleEdit(event.currentTarget.dataset.editListTitle);
+}
+
+function startListTitleEdit(listPath) {
+  if (!listPath || state.editingList === listPath) return;
+  if (state.editingCard) commitCardTitleEdit({ renderAfter: false });
+  if (state.editingList) commitListTitleEdit({ renderAfter: false });
+  closeCardMenus();
+  state.editingList = listPath;
+  render(captureScrollSnapshot());
+}
+
+function commitListTitleEdit({ renderAfter = true } = {}) {
+  const listPath = state.editingList;
+  const input = listPath ? app.querySelector(`[data-list-title-input="${listPath}"]`) : null;
+  if (!listPath || !input) return false;
+
+  const [sprintIndex, listIndex] = parsePath(listPath);
+  const list = state.board.sprints[sprintIndex]?.lists[listIndex];
+  if (!list) return false;
+
+  const title = String(input.value || '').trim();
+  state.editingList = null;
+  if (!title || title === list.title) {
+    if (renderAfter) render(captureScrollSnapshot());
+    return false;
+  }
+
+  list.title = title;
+  if (renderAfter) saveAndRender();
+  else persistBoard();
+  return true;
+}
+
+function commitListTitleEditIfOutside(target, options) {
+  if (!state.editingList || !(target instanceof Element)) return false;
+  const editingList = app.querySelector(`[data-list-path="${state.editingList}"]`);
+  if (editingList?.contains(target)) return false;
+  commitListTitleEdit(options);
+  return true;
+}
+
 function focusEditingCard() {
   if (!state.editingCard) return;
   const input = app.querySelector(`[data-card-edit-input="${state.editingCard}"]`);
@@ -523,6 +647,17 @@ function focusEditingCard() {
   window.requestAnimationFrame(() => {
     input.focus();
     moveCursorToEnd(input);
+  });
+}
+
+function focusEditingList() {
+  if (!state.editingList) return;
+  const input = app.querySelector(`[data-list-title-input="${state.editingList}"]`);
+  if (!input) return;
+
+  window.requestAnimationFrame(() => {
+    input.focus();
+    input.select();
   });
 }
 
@@ -555,6 +690,18 @@ function handleCardTitleInputKeyDown(event) {
   }
 }
 
+function handleListTitleInputKeyDown(event) {
+  event.stopPropagation();
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    commitListTitleEdit();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    state.editingList = null;
+    render(captureScrollSnapshot());
+  }
+}
+
 function toggleCardMenu(button) {
   const actions = button.closest('.mkb-card-actions');
   const popover = actions?.querySelector('.mkb-card-menu-popover');
@@ -578,17 +725,72 @@ function closeCardMenus(exceptActions) {
   });
 }
 
+function toggleSprintMenu(sprintIndex) {
+  const sprint = state.board.sprints[sprintIndex];
+  if (!sprint) return;
+  state.openSprintMenu = state.openSprintMenu === sprint.id ? null : sprint.id;
+  render(captureScrollSnapshot());
+}
+
+function closeSprintMenu() {
+  if (!state.openSprintMenu) return;
+  const menu = app.querySelector('.mkb-sprint-menu:not([hidden])');
+  commitSprintTitleInput(menu, { renderAfter: false });
+  state.openSprintMenu = null;
+  render(captureScrollSnapshot());
+}
+
+function commitSprintTitleInput(menu, { renderAfter = true } = {}) {
+  const input = menu?.querySelector('[data-sprint-title-input]');
+  if (!input) return false;
+  const sprint = state.board.sprints[Number(input.dataset.sprintTitleInput)];
+  if (!sprint) return false;
+  const title = String(input.value || '').trim();
+  if (!title || title === sprint.title) return false;
+  sprint.title = title;
+  if (renderAfter) saveAndRender();
+  else persistBoard();
+  return true;
+}
+
+function handleSprintTitleInputKeyDown(event) {
+  event.stopPropagation();
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    commitSprintTitleInput(event.currentTarget.closest('.mkb-sprint-menu'));
+    state.openSprintMenu = null;
+    render(captureScrollSnapshot());
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    state.openSprintMenu = null;
+    render(captureScrollSnapshot());
+  }
+}
+
 function handleAppClick(event) {
   if (commitCardTitleEditIfOutside(event.target, { renderAfter: true })) {
     return;
   }
 
+  if (commitListTitleEditIfOutside(event.target, { renderAfter: true })) {
+    return;
+  }
+
+  if (event.target instanceof Element && event.target.closest('.mkb-sprint-menu, .mkb-sprint-title')) return;
+  closeSprintMenu();
   if (event.target instanceof Element && event.target.closest('.mkb-card-actions')) return;
   closeCardMenus();
 }
 
 function handleKeyDown(event) {
-  if (event.key === 'Escape') closeCardMenus();
+  if (event.key === 'Escape') {
+    if (state.editingList) {
+      state.editingList = null;
+      render(captureScrollSnapshot());
+    }
+    closeSprintMenu();
+    closeCardMenus();
+  }
 }
 
 function handleDragStart(event) {
