@@ -6,7 +6,7 @@ const state = {
   text: '',
   board: null,
   planMetadata: {},
-  metadataKeys: [],
+  cardFooterMetadataKeys: [],
   collapsedSprints: new Set(),
   drag: null,
   editingCard: null,
@@ -37,7 +37,7 @@ window.addEventListener('message', (event) => {
   if (message.type === 'load') {
     state.fileName = message.fileName || 'board.md';
     state.text = message.text || '';
-    state.metadataKeys = Array.isArray(message.metadataKeys) ? message.metadataKeys : [];
+    state.cardFooterMetadataKeys = Array.isArray(message.cardFooterMetadataKeys) ? message.cardFooterMetadataKeys : [];
     state.planMetadata = message.planMetadata || {};
     state.board = parseBoard(state.text);
     render();
@@ -348,13 +348,12 @@ function renderList(list, sprintIndex, listIndex) {
 
 function renderCard(card, sprintIndex, listIndex, cardIndex) {
   const metadata = getCardMetadata(card)?.values || {};
-  const status = metadata.status ? String(metadata.status).toLowerCase() : '';
   const checked = card.check !== ' ';
   const cardPath = `${sprintIndex}:${listIndex}:${cardIndex}`;
   const isEditing = state.editingCard === cardPath;
 
   return `
-    <article class="mkb-card ${checked ? 'is-complete' : ''} ${isEditing ? 'is-editing' : ''}" draggable="${isEditing ? 'false' : 'true'}" data-card-path="${cardPath}" data-status="${escapeAttribute(status)}">
+    <article class="mkb-card ${checked ? 'is-complete' : ''} ${isEditing ? 'is-editing' : ''}" draggable="${isEditing ? 'false' : 'true'}" data-card-path="${cardPath}">
       <div class="mkb-card-main">
         <button type="button" class="mkb-checkbox ${checked ? 'is-checked' : ''}" data-action="toggle-card" data-card-path="${cardPath}" aria-label="Toggle card">${checked ? icon('check-lg', 'mkb-checkbox-check') : ''}</button>
         ${isEditing ? renderCardTitleEditor(card, cardPath) : renderCardTitle(card, cardPath)}
@@ -365,8 +364,7 @@ function renderCard(card, sprintIndex, listIndex, cardIndex) {
           </div>
         </div>
       </div>
-      ${renderCardFooter(card)}
-      ${renderMetadata(metadata)}
+      ${renderCardFooter(card, metadata)}
     </article>
   `;
 }
@@ -383,9 +381,10 @@ function renderCardTitleEditor(card, cardPath) {
   `;
 }
 
-function renderCardFooter(card) {
-  if (!card.planLink && !card.tags.length) return '';
-  return `<div class="mkb-card-footer">${renderTags(card.tags)}${renderPlanLink(card.planLink)}</div>`;
+function renderCardFooter(card, metadata) {
+  const renderedMetadata = renderMetadata(metadata);
+  if (!card.planLink && !card.tags.length && !renderedMetadata) return '';
+  return `<div class="mkb-card-footer">${renderTags(card.tags)}${renderPlanLink(card.planLink)}${renderedMetadata}</div>`;
 }
 
 function renderPlanLink(target) {
@@ -399,7 +398,7 @@ function renderTags(tags) {
 }
 
 function renderMetadata(values) {
-  const keys = state.metadataKeys.filter((key) => values[key] !== undefined);
+  const keys = state.cardFooterMetadataKeys.filter((key) => values[key] !== undefined);
   if (!keys.length) return '';
 
   return `<dl class="mkb-metadata">${keys

@@ -1,6 +1,5 @@
 ---
 id: drag-placeholder-sizing
-status: active
 priority: medium
 ---
 

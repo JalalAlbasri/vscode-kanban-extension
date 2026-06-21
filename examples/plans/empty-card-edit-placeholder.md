@@ -1,6 +1,5 @@
 ---
 id: empty-card-edit-placeholder
-status: active
 priority: high
 ---
 

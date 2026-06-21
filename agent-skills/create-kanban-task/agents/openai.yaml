@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create Kanban Task"
+  short_description: "Create a Markdown kanban card and linked plan stub."
+  default_prompt: "Create a kanban task with a linked plan file for this board."

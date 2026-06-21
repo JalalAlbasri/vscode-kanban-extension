@@ -1,6 +1,5 @@
 ---
 id: canonical-board-format
-status: review
 priority: high
 ---
 

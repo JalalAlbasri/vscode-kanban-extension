@@ -91,14 +91,17 @@ class BoardSession {
     }, null, this.disposables);
     this.panel.webview.onDidReceiveMessage((message) => this.handleMessage(message), null, this.disposables);
 
-    const folder = vscode.workspace.getWorkspaceFolder(uri);
-    if (folder) {
-      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, '**/*.md'));
-      watcher.onDidChange((changed) => this.handleFileChange(changed), null, this.disposables);
-      watcher.onDidCreate((changed) => this.handleFileChange(changed), null, this.disposables);
-      watcher.onDidDelete((changed) => this.handleFileChange(changed), null, this.disposables);
-      this.disposables.push(watcher);
-    }
+    const watcher = vscode.workspace.createFileSystemWatcher(getMarkdownWatcherPattern(uri));
+    watcher.onDidChange((changed) => this.handleFileChange(changed), null, this.disposables);
+    watcher.onDidCreate((changed) => this.handleFileChange(changed), null, this.disposables);
+    watcher.onDidDelete((changed) => this.handleFileChange(changed), null, this.disposables);
+    this.disposables.push(watcher);
+
+    vscode.workspace.onDidSaveTextDocument((document) => {
+      if (document.uri.toString() === this.uri.toString()) {
+        this.handleFileChange(document.uri);
+      }
+    }, null, this.disposables);
   }
 
   reveal() {
@@ -135,20 +138,25 @@ class BoardSession {
     if (changed.toString() === this.uri.toString() && Date.now() - this.lastInternalWrite < 500) {
       return;
     }
-    await this.reload();
+    try {
+      await this.reload();
+    } catch (error) {
+      const text = String(error?.message || error);
+      this.post({ type: 'error', message: text });
+    }
   }
 
   async reload() {
     const bytes = await vscode.workspace.fs.readFile(this.uri);
     const text = Buffer.from(bytes).toString('utf8');
-    const metadataKeys = getMetadataKeys(this.uri);
-    const planMetadata = await collectPlanMetadata(this.uri, text, metadataKeys);
+    const cardFooterMetadataKeys = getCardFooterMetadataKeys(this.uri);
+    const planMetadata = await collectPlanMetadata(this.uri, text, cardFooterMetadataKeys);
 
     this.post({
       type: 'load',
       fileName: path.basename(this.uri.fsPath),
       text,
-      metadataKeys,
+      cardFooterMetadataKeys,
       planMetadata,
     });
   }
@@ -156,7 +164,7 @@ class BoardSession {
   async save(text) {
     this.lastInternalWrite = Date.now();
     await vscode.workspace.fs.writeFile(this.uri, Buffer.from(text, 'utf8'));
-    const planMetadata = await collectPlanMetadata(this.uri, text, getMetadataKeys(this.uri));
+    const planMetadata = await collectPlanMetadata(this.uri, text, getCardFooterMetadataKeys(this.uri));
     this.post({ type: 'saved', planMetadata });
   }
 
@@ -210,15 +218,24 @@ class BoardSession {
   }
 }
 
-function getMetadataKeys(uri) {
-  const configured = vscode.workspace.getConfiguration('markdownKanban', uri).get('metadataKeys');
+function getMarkdownWatcherPattern(uri) {
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  if (folder) {
+    return new vscode.RelativePattern(folder, '**/*.md');
+  }
+
+  return new vscode.RelativePattern(vscode.Uri.file(path.dirname(uri.fsPath)), '**/*.md');
+}
+
+function getCardFooterMetadataKeys(uri) {
+  const configured = vscode.workspace.getConfiguration('markdownKanban', uri).get('cardFooterMetadataKeys');
   if (Array.isArray(configured) && configured.every((key) => typeof key === 'string')) {
     return configured;
   }
-  return ['id', 'status', 'priority'];
+  return ['created'];
 }
 
-async function collectPlanMetadata(boardUri, boardText, metadataKeys) {
+async function collectPlanMetadata(boardUri, boardText, cardFooterMetadataKeys) {
   const result = {};
   const links = extractBoardPlanLinks(boardText);
 
@@ -232,7 +249,7 @@ async function collectPlanMetadata(boardUri, boardText, metadataKeys) {
         const frontmatter = parseFrontmatter(Buffer.from(bytes).toString('utf8'));
         const values = {};
 
-        for (const key of metadataKeys) {
+        for (const key of cardFooterMetadataKeys) {
           if (frontmatter[key] !== undefined) {
             values[key] = frontmatter[key];
           }

@@ -66,17 +66,38 @@
     "configuration": {
       "title": "Markdown Kanban",
       "properties": {
-        "markdownKanban.metadataKeys": {
+        "markdownKanban.planFrontmatterDefaults": {
+          "type": "object",
+          "default": {
+            "title": "${title}",
+            "created": "${date}"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Default frontmatter fields for newly created plan files. Supported template tokens include ${title} and ${date}."
+        },
+        "markdownKanban.cardFooterMetadataKeys": {
           "type": "array",
           "default": [
-            "id",
-            "status",
-            "priority"
+            "created"
           ],
           "items": {
             "type": "string"
           },
-          "description": "Frontmatter keys to read from linked markdown plan files."
+          "description": "Frontmatter keys to display in card footers."
+        },
+        "markdownKanban.defaultSprintLists": {
+          "type": "array",
+          "default": [
+            "todo",
+            "doing",
+            "done"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Default list names to use when creating a new sprint."
         }
       }
     }

@@ -6,6 +6,8 @@ This repository is a fresh VS Code extension for rendering and editing Markdown 
 
 The Markdown board file is the source of truth. The webview must preserve user-authored Markdown content when cards are moved, edited, checked, added, or deleted.
 
+Development has two audiences: the default workflow for general extension users and the maintainer's personal workflow. When adding features or choosing behavior, consider both tracks explicitly. Prefer defaults that work for a broad published extension, and keep personal workflow shortcuts opt-in, local, configurable, or clearly documented.
+
 ## Terminology
 
 Use these terms consistently:
@@ -35,7 +37,7 @@ Multiline cards are task items with indented continuation lines:
 	[plan](plans/long-card.md) #tag
 ```
 
-New plan links should point into `plans/` by default.
+New plan links should point into `plans/` by default. New plan files should include `title` and `created` frontmatter by default, matching `markdownKanban.planFrontmatterDefaults`.
 
 ## File Map
 
@@ -44,12 +46,15 @@ New plan links should point into `plans/` by default.
 - `media/board.css`: Webview layout and styling.
 - `package.json`: contributed commands, menus, settings, version, scripts.
 - `examples/board.md`: small canonical board for manual testing.
+- `agent-skills/create-kanban-task/SKILL.md`: reusable multi-agent workflow for adding board cards and linked plan stubs.
 
 ## Implementation Rules
 
 - Preserve multiline task bodies. Never serialize a card by dropping indented continuation lines.
 - Keep parser and serializer behavior symmetric.
 - Treat `[plan](...)` as the only structured card link. Other Markdown links may render in card text, but they are not card plans.
+- When adding a card with a new `[plan](...)` link, create the linked plan file with `title` and `created` frontmatter plus a minimal `# problem`, `# plan`, `# progress` stub.
+- Do not add tags unless the user or project instructions explicitly ask for them.
 - Use VS Code product icons for editor title actions.
 - Use bundled Bootstrap SVG icon paths for controls inside the webview.
 - Keep styling scoped to `mkb-*` classes.

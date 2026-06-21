@@ -25,6 +25,46 @@ The board uses plain Markdown:
 
 Plan files should live in a `plans/` folder next to the board unless the project documents another convention.
 
+New plan files should use this minimal frontmatter by default:
+
+```yaml
+---
+title: Task title
+created: YYYY-MM-DD
+---
+```
+
+The default card footer displays `created`; configure `markdownKanban.cardFooterMetadataKeys` to show different frontmatter fields.
+
+The default sprint list layout is:
+
+```md
+## todo
+
+## doing
+
+## done
+```
+
+Projects can use topic-specific lists such as `ui`, `release`, or `documentation` when that better fits the sprint.
+
+## Settings
+
+Settings use the `markdownKanban.*` namespace:
+
+```json
+{
+  "markdownKanban.planFrontmatterDefaults": {
+    "title": "${title}",
+    "created": "${date}"
+  },
+  "markdownKanban.cardFooterMetadataKeys": ["created"],
+  "markdownKanban.defaultSprintLists": ["todo", "doing", "done"]
+}
+```
+
+`planFrontmatterDefaults` defines fields for newly created plan files. `cardFooterMetadataKeys` controls which plan frontmatter fields appear on cards. `defaultSprintLists` defines the default list layout for new sprints.
+
 ## Multiline Cards
 
 Card titles can span multiple lines. Keep continuation lines indented with a tab or at least two spaces:
@@ -56,15 +96,38 @@ In the board view:
 - Use the `Open Markdown` title-bar icon to open the source file.
 - Use the `Refresh Board` title-bar icon to reload the board from disk.
 
-## Agent Usage
+## Agent Editing Guidelines
 
 Agents editing a project board should use the Markdown file directly.
+
+This repo includes a reusable task creation skill at `agent-skills/create-kanban-task/SKILL.md` for agents that support skill-style workflows.
 
 To add a task:
 
 ```md
-- [ ] Task title [plan](plans/task-title.md) #tag
+- [ ] Task title [plan](plans/task-title.md)
 ```
+
+Do not add tags unless the user or project instructions explicitly ask for them.
+
+When adding a card with a new `[plan](...)` link, create the linked plan file if it does not already exist. Use a minimal stub:
+
+```md
+---
+title: Task title
+created: YYYY-MM-DD
+---
+
+# problem
+
+Why this task exists.
+
+# plan
+
+# progress
+```
+
+Fill only `# problem` unless the user explicitly asks for planning or implementation details. The default displayed card metadata is `created`.
 
 To complete a task, change `[ ]` to `[x]`.
 
@@ -72,7 +135,7 @@ To move a task, move the complete task block to the target sprint/list. Preserve
 
 To add a plan link, use `[plan](plans/file-name.md)`. Do not use wiki links or project-specific board metadata.
 
-The extension links to plan files but does not prescribe their contents. Follow the local project convention for plan file structure.
+The extension links to plan files but keeps their contents project-owned. For agent-created tasks, start with the minimal stub above unless local project instructions specify another structure.
 
 ## Development
 

@@ -1,6 +1,5 @@
 ---
 id: create-plan-command
-status: idea
 priority: medium
 ---
 

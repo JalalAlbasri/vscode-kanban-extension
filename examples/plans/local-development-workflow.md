@@ -1,6 +1,5 @@
 ---
 id: local-development-workflow
-status: active
 priority: high
 ---
 

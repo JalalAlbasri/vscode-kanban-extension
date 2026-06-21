@@ -1,4 +1,17 @@
-# v0.1-polish
+# v0.1.1
+
+## todo
+
+- [ ] Add sprint list templates [plan](plans/sprint-list-templates.md)
+
+## doing
+
+
+## done
+
+- [x] Define plan frontmatter defaults [plan](plans/plan-frontmatter-defaults.md)
+
+# example-v0.1-polish
 
 ## inbox
 
@@ -22,7 +35,7 @@
 - [x] Rename card link label to plan [plan](plans/rename-plan-link.md) #format #v0-1
 - [x] Add new card at top and immediately enter edit mode [plan](plans/add-card-top-edit.md) #editing #v0-1
 
-# v0.2-foundation
+# example-v0.2-foundation
 
 ## inbox
 
@@ -42,7 +55,7 @@
 - [ ] Consider configurable board filename conventions [plan](plans/board-filename-conventions.md) #settings
 - [ ] Explore test harness for parser and serializer round trips [plan](plans/parser-round-trip-tests.md) #testing
 
-# backlog
+# example-backlog
 
 ## ideas
 
@@ -51,4 +64,4 @@
 
 ## parked
 
-- [x] Preserve multiline card text during drag and checkbox saves [plan](plans/preserve-multiline-cards.md) #regression #done
+- [ ] Preserve multiline card text during drag and checkbox saves [plan](plans/preserve-multiline-cards.md) #regression #done

@@ -1,6 +1,5 @@
 ---
 id: edit-save-cancel-controls
-status: proposed
 priority: medium
 ---
 

@@ -1,6 +1,5 @@
 ---
 id: local-package-script
-status: proposed
 priority: high
 ---
 

@@ -1,6 +1,5 @@
 ---
 id: rename-plan-link
-status: done
 priority: medium
 ---
 

@@ -228,13 +228,6 @@ button {
   opacity: 0.45;
 }
 
-.mkb-card[data-status="active"] {
-  border-color: color-mix(in srgb, var(--vscode-foreground) 18%, transparent);
-  background: rgba(255, 255, 255, 0.08);
-  background: color-mix(in srgb, var(--vscode-foreground) 11%, transparent);
-}
-
-.mkb-card[data-status="resolved"],
 .mkb-card.is-complete {
   opacity: 1;
   border-color: var(--vscode-button-border, transparent);
@@ -436,7 +429,7 @@ button {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  flex-wrap: wrap;
+  align-items: stretch;
   gap: 6px;
   padding: 0 10px 10px 40px;
 }
@@ -470,7 +463,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 0 10px 10px 40px;
+  padding: 0;
 }
 
 .mkb-tags span,
@@ -514,10 +507,6 @@ button {
 .mkb-metadata dd {
   color: var(--vscode-foreground);
   user-select: text;
-}
-
-.mkb-metadata [data-meta-key="status"] {
-  display: none;
 }
 
 @media (max-width: 720px) {

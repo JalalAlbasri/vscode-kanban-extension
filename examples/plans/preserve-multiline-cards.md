@@ -1,6 +1,5 @@
 ---
 id: preserve-multiline-cards
-status: done
 priority: high
 ---
 

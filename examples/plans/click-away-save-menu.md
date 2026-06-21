@@ -1,6 +1,5 @@
 ---
 id: click-away-save-menu
-status: active
 priority: medium
 ---
 

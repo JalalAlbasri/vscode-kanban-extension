@@ -1,6 +1,5 @@
 ---
 id: keyboard-navigation
-status: proposed
 priority: low
 ---
 

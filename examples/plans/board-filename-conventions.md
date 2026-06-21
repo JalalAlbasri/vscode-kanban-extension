@@ -1,6 +1,5 @@
 ---
 id: board-filename-conventions
-status: idea
 priority: low
 ---
 

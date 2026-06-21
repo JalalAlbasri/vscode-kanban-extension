@@ -1,6 +1,5 @@
 ---
 id: plan-file-workflow
-status: proposed
 priority: medium
 ---
 

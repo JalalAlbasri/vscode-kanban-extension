@@ -1,6 +1,5 @@
 ---
 id: add-card-top-edit
-status: done
 priority: high
 ---
 

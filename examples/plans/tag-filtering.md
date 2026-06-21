@@ -1,6 +1,5 @@
 ---
 id: tag-filtering
-status: idea
 priority: low
 ---
 
