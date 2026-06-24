@@ -147,6 +147,27 @@ Run the syntax check with:
 npm run check
 ```
 
+## Local Installation
+
+Build a private VSIX for dogfooding:
+
+```sh
+npm install
+npm run package
+```
+
+Install the generated extension in VS Code:
+
+```sh
+npm run install:local
+```
+
+On another machine, download or copy `dist/vscode-markdown-kanban.vsix`, then run:
+
+```sh
+code --install-extension path/to/vscode-markdown-kanban.vsix --force
+```
+
 ## v0.1 Limitations
 
 - Not published to the VS Code Marketplace yet.

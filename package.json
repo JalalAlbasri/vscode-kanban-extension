@@ -3,8 +3,12 @@
   "displayName": "Markdown Kanban",
   "description": "Render and edit markdown kanban boards in VS Code.",
   "version": "0.1.0",
-  "publisher": "local",
+  "publisher": "JalalAlbasri",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JalalAlbasri/vscode-kanban-extension.git"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -104,7 +108,12 @@
     }
   },
   "scripts": {
-    "check": "node --check src/extension.js && node --check media/board.js"
+    "check": "node --check src/extension.js && node --check media/board.js",
+    "prepackage": "npm run check && node -e \"require('fs').mkdirSync('dist', { recursive: true })\"",
+    "package": "vsce package --out dist/vscode-markdown-kanban.vsix",
+    "install:local": "code --install-extension dist/vscode-markdown-kanban.vsix --force"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@vscode/vsce": "^3.9.2"
+  }
 }
