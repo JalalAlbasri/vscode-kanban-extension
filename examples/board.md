@@ -1,12 +1,17 @@
+---
+kanbanTagColors:
+  ux: blue
+---
+
 # v0.1.1 <!-- mkb-color: green; mkb-icon: rocket -->
 
 ## todo
 
 - [ ] 
-- [ ] tag colors, remove tags
-- [ ] Cant click on empty card to add text
+- [ ] tag colors, remove tags #tag
+- [x] Cant click on empty card to add text
 - [ ] change checkbox icons
-- [ ] Sprint Icons
+- [x] Sprint Icons
 - [ ] Add sprint list templates [plan](plans/sprint-list-templates.md)
 
 ## doing
@@ -20,7 +25,7 @@
 
 ## inbox
 
-- [ ] Tighten empty-card edit placeholder behavior [plan](plans/empty-card-edit-placeholder.md) #ux #editing
+- [ ] Tighten empty-card edit placeholder behavior [plan](plans/empty-card-edit-placeholder.md) #ux #docs
 - [ ] Verify click-away save does not conflict with card menu actions [plan](plans/click-away-save-menu.md) #editing #regression
 
 ## doing
@@ -37,7 +42,7 @@
 
 ## done
 
-- [x] Rename card link label to plan [plan](plans/rename-plan-link.md) #format #v0-1
+- [x] Rename card link label to plan [plan](plans/rename-plan-link.md) #accessibility #agents #docs
 - [x] Add new card at top and immediately enter edit mode [plan](plans/add-card-top-edit.md) #editing #v0-1
 
 # example-v0.2-foundation

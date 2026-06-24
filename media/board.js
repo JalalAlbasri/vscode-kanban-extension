@@ -9,6 +9,9 @@ const state = {
   cardFooterMetadataKeys: [],
   collapsedSprints: new Set(),
   openSprintMenu: null,
+  openTagColorMenu: null,
+  openCardMenu: null,
+  openCardTagSubmenu: null,
   drag: null,
   editingCard: null,
   editingList: null,
@@ -52,6 +55,8 @@ const sprintIconOptions = [
 
 // Bundled SVG paths keep the webview dependency-free while matching VS Code product icon naming where practical.
 const icons = {
+  check:
+    '<path d="M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14.5535 3.35831 14.5438 3.675 14.3428 3.86425L5.84277 11.8642C5.64597 12.0494 5.33756 12.0446 5.14648 11.8535L1.64648 8.35351C1.45121 8.15824 1.45121 7.84174 1.64648 7.64647C1.84174 7.45121 2.15825 7.45121 2.35351 7.64647L5.50976 10.8027L13.6572 3.13573Z"/>',
   'chevron-down':
     '<path d="M3.14598 5.85423L7.64598 10.3542C7.84098 10.5492 8.15798 10.5492 8.35298 10.3542L12.853 5.85423C13.048 5.65923 13.048 5.34223 12.853 5.14723C12.658 4.95223 12.341 4.95223 12.146 5.14723L7.99998 9.29323L3.85398 5.14723C3.65898 4.95223 3.34198 4.95223 3.14698 5.14723C2.95198 5.34223 2.95098 5.65923 3.14598 5.85423Z"/>',
   'chevron-right':
@@ -124,13 +129,14 @@ window.addEventListener('message', (event) => {
 
 function parseBoard(text) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const board = { frontmatterLines: [], sprints: [] };
+  const board = { frontmatterLines: [], tagColors: {}, sprints: [] };
   let cursor = 0;
 
   if (lines[0] === '---') {
     const end = lines.findIndex((line, index) => index > 0 && line === '---');
     if (end > 0) {
       board.frontmatterLines = lines.slice(0, end + 1);
+      board.tagColors = parseTagColors(board.frontmatterLines);
       cursor = end + 1;
       while (lines[cursor] === '') cursor++;
     }
@@ -309,7 +315,8 @@ function serializeCardMarkdown(card) {
 
 function serializeBoard(board) {
   const lines = [];
-  if (board.frontmatterLines.length) lines.push(...board.frontmatterLines, '');
+  const frontmatterLines = serializeFrontmatter(board.frontmatterLines, board.tagColors);
+  if (frontmatterLines.length) lines.push(...frontmatterLines, '');
 
   board.sprints.forEach((sprint) => {
     lines.push(`# ${serializeSprintHeading(sprint)}`, '');
@@ -324,6 +331,58 @@ function serializeBoard(board) {
 
   trimBlankEnd(lines);
   return `${lines.join('\n')}\n`;
+}
+
+function parseTagColors(frontmatterLines) {
+  const tagColors = {};
+  const content = frontmatterLines.slice(1, -1);
+  const start = content.findIndex((line) => line.trim() === 'kanbanTagColors:');
+  if (start < 0) return tagColors;
+
+  for (let index = start + 1; index < content.length; index++) {
+    const line = content[index];
+    if (!/^\s+/.test(line)) break;
+    const match = line.match(/^\s+([A-Za-z0-9/_-]+):\s*([A-Za-z0-9_-]+)\s*$/);
+    if (!match) continue;
+    const color = getTagColorValue(match[2]) ? match[2] : '';
+    if (color) tagColors[normalizeTagKey(match[1])] = color;
+  }
+
+  return tagColors;
+}
+
+function serializeFrontmatter(frontmatterLines, tagColors) {
+  const cleanTagColors = Object.fromEntries(
+    Object.entries(tagColors || {})
+      .filter(([tagKey, colorId]) => normalizeTagKey(tagKey) && getTagColorValue(colorId))
+      .map(([tagKey, colorId]) => [normalizeTagKey(tagKey), colorId])
+      .sort(([first], [second]) => first.localeCompare(second))
+  );
+  const hasTagColors = Object.keys(cleanTagColors).length > 0;
+  const sourceLines = frontmatterLines.length ? frontmatterLines : hasTagColors ? ['---', '---'] : [];
+  if (!sourceLines.length) return [];
+
+  const body = sourceLines.slice(1, -1);
+  const nextBody = [];
+  for (let index = 0; index < body.length; index++) {
+    if (body[index].trim() !== 'kanbanTagColors:') {
+      nextBody.push(body[index]);
+      continue;
+    }
+
+    while (index + 1 < body.length && /^\s+/.test(body[index + 1])) index++;
+  }
+
+  trimBlankEnd(nextBody);
+  if (hasTagColors) {
+    if (nextBody.length) nextBody.push('');
+    nextBody.push('kanbanTagColors:');
+    Object.entries(cleanTagColors).forEach(([tagKey, colorId]) => {
+      nextBody.push(`  ${tagKey}: ${colorId}`);
+    });
+  }
+
+  return ['---', ...nextBody, '---'];
 }
 
 function serializeSprintHeading(sprint) {
@@ -349,6 +408,7 @@ function render(scrollSnapshot) {
   app.innerHTML = `
     <section class="mkb-shell">
       <div class="mkb-board">${state.board.sprints.map(renderSprint).join('')}</div>
+      ${renderFloatingTagSubmenu()}
     </section>
   `;
 
@@ -477,6 +537,10 @@ function getSprintColorValue(colorId) {
   return sprintColors.find((option) => option.id === colorId)?.value || '';
 }
 
+function getTagColorValue(colorId) {
+  return sprintColors.find((option) => option.id === colorId)?.value || '';
+}
+
 function renderList(list, sprintIndex, listIndex) {
   const listPath = `${sprintIndex}:${listIndex}`;
   const isEditing = state.editingList === listPath;
@@ -503,21 +567,62 @@ function renderCard(card, sprintIndex, listIndex, cardIndex) {
   const checked = card.check !== ' ';
   const cardPath = `${sprintIndex}:${listIndex}:${cardIndex}`;
   const isEditing = state.editingCard === cardPath;
+  const hasOpenCardMenu = state.openCardMenu === cardPath;
+  const hasOpenTagMenu = state.openTagColorMenu?.startsWith(`${cardPath}:`);
 
   return `
-    <article class="mkb-card ${checked ? 'is-complete' : ''} ${isEditing ? 'is-editing' : ''}" draggable="${isEditing ? 'false' : 'true'}" data-card-path="${cardPath}">
+    <article class="mkb-card ${checked ? 'is-complete' : ''} ${isEditing ? 'is-editing' : ''} ${hasOpenCardMenu ? 'has-open-menu' : ''} ${hasOpenTagMenu ? 'has-open-tag-menu' : ''}" draggable="${isEditing ? 'false' : 'true'}" data-card-path="${cardPath}">
       <div class="mkb-card-main">
         <button type="button" class="mkb-checkbox ${checked ? 'is-checked' : ''}" data-action="toggle-card" data-card-path="${cardPath}" aria-label="Toggle card"></button>
         ${isEditing ? renderCardTitleEditor(card, cardPath) : renderCardTitle(card, cardPath)}
-        <div class="mkb-card-actions">
-          <button type="button" class="mkb-card-menu" data-action="toggle-card-menu" data-card-path="${cardPath}" aria-label="Card actions" aria-haspopup="menu" aria-expanded="false">${icon('more-horizontal')}</button>
-          <div class="mkb-card-menu-popover" role="menu" hidden>
-            <button type="button" data-action="delete-card" data-card-path="${cardPath}" role="menuitem">${icon('trash', 'mkb-menu-icon')}<span>Delete card</span></button>
-          </div>
+        <div class="mkb-card-actions ${hasOpenCardMenu ? 'is-open' : ''}">
+          <button type="button" class="mkb-card-menu" data-action="toggle-card-menu" data-card-path="${cardPath}" aria-label="Card actions" aria-haspopup="menu" aria-expanded="${hasOpenCardMenu}">${icon('more-horizontal')}</button>
+          ${renderCardMenu(card, cardPath, hasOpenCardMenu)}
         </div>
       </div>
-      ${renderCardFooter(card, metadata)}
+      ${renderCardFooter(card, metadata, cardPath)}
     </article>
+  `;
+}
+
+function renderCardMenu(card, cardPath, isOpen) {
+  const allTags = getBoardTags();
+  return `
+    <div class="mkb-card-menu-popover" role="menu" ${isOpen ? '' : 'hidden'}>
+      ${
+        allTags.length
+          ? `<div class="mkb-card-menu-submenu">
+              <button type="button" class="mkb-card-submenu-trigger" data-card-tag-submenu-trigger="${escapeAttribute(cardPath)}" role="menuitem" aria-haspopup="menu">
+                <span class="mkb-menu-icon mkb-menu-hash-icon" aria-hidden="true">#</span>
+                <span>Tags</span>
+                ${icon('chevron-right', 'mkb-card-submenu-chevron')}
+              </button>
+            </div>`
+          : ''
+      }
+      <button type="button" data-action="delete-card" data-card-path="${cardPath}" role="menuitem">${icon('trash', 'mkb-menu-icon')}<span>Delete card</span></button>
+    </div>
+  `;
+}
+
+function renderFloatingTagSubmenu() {
+  const submenu = state.openCardTagSubmenu;
+  if (!submenu) return '';
+
+  const card = getCard(submenu.cardPath);
+  if (!card) return '';
+
+  return `
+    <div class="mkb-floating-tag-submenu" style="left: ${Math.round(submenu.left)}px; top: ${Math.round(submenu.top)}px; max-height: ${Math.round(submenu.maxHeight)}px;" role="menu">
+      ${getSortedCardTags(card)
+        .map(({ tag, tagKey, isAssigned }) => {
+          return `<button type="button" class="mkb-card-tag-toggle ${isAssigned ? 'is-selected' : ''}" data-action="toggle-card-tag" data-card-path="${escapeAttribute(submenu.cardPath)}" data-tag="${escapeAttribute(tag)}" role="menuitemcheckbox" aria-checked="${isAssigned}">
+            ${isAssigned ? icon('check', 'mkb-menu-icon') : '<span class="mkb-menu-icon"></span>'}
+            <span>${escapeHtml(formatTag(tagKey))}</span>
+          </button>`;
+        })
+        .join('')}
+    </div>
   `;
 }
 
@@ -528,15 +633,15 @@ function renderCardTitle(card, cardPath) {
 function renderCardTitleEditor(card, cardPath) {
   return `
     <div class="mkb-card-editor" data-card-editor="${escapeAttribute(cardPath)}">
-      <div class="mkb-card-title-input" data-card-edit-input="${escapeAttribute(cardPath)}" data-placeholder="Card text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="true">${escapeHtml(card.title)}</div>
+      <div class="mkb-card-title-input" data-card-edit-input="${escapeAttribute(cardPath)}" data-placeholder="Card text #tag" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="true">${escapeHtml(card.title)}</div>
     </div>
   `;
 }
 
-function renderCardFooter(card, metadata) {
+function renderCardFooter(card, metadata, cardPath) {
   const renderedMetadata = renderMetadata(metadata);
   if (!card.planLink && !card.tags.length && !renderedMetadata) return '';
-  return `<div class="mkb-card-footer">${renderTags(card.tags)}${renderPlanLink(card.planLink)}${renderedMetadata}</div>`;
+  return `<div class="mkb-card-footer">${renderTags(card.tags, cardPath)}${renderPlanLink(card.planLink)}${renderedMetadata}</div>`;
 }
 
 function renderPlanLink(target) {
@@ -544,9 +649,38 @@ function renderPlanLink(target) {
   return `<div class="mkb-card-plan"><a class="mkb-plan-link" href="#" data-open-link="${escapeAttribute(target)}">plan</a></div>`;
 }
 
-function renderTags(tags) {
+function renderTags(tags, cardPath) {
   if (!tags.length) return '';
-  return `<div class="mkb-tags">${tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>`;
+  return `<div class="mkb-tags">${tags.map((tag) => renderTag(tag, cardPath)).join('')}</div>`;
+}
+
+function renderTag(tag, cardPath) {
+  const tagKey = normalizeTagKey(tag);
+  const colorId = state.board.tagColors[tagKey] || '';
+  const color = getTagColorValue(colorId);
+  const menuId = `${cardPath}:${tagKey}`;
+  return `
+    <span class="mkb-tag-wrap">
+      <button type="button" class="mkb-tag" ${color ? `style="--mkb-tag-color: ${escapeAttribute(color)};"` : ''} data-action="toggle-tag-color-menu" data-tag="${escapeAttribute(tagKey)}" data-tag-menu-id="${escapeAttribute(menuId)}" aria-label="Set ${escapeAttribute(formatTag(tagKey))} color">${escapeHtml(formatTag(tagKey))}</button>
+      ${renderTagColorMenu(tagKey, menuId)}
+    </span>
+  `;
+}
+
+function renderTagColorMenu(tagKey, menuId) {
+  const selectedColor = state.board.tagColors[tagKey] || '';
+  const defaultSwatch = `<button type="button" class="mkb-tag-color is-default ${!selectedColor ? 'is-selected' : ''}" data-action="select-tag-color" data-tag="${escapeAttribute(tagKey)}" data-tag-color="" aria-label="Default tag color"></button>`;
+  return `
+    <div class="mkb-tag-color-menu" ${state.openTagColorMenu === menuId ? '' : 'hidden'}>
+      ${defaultSwatch}
+      ${sprintColors
+        .map(
+          (option) =>
+            `<button type="button" class="mkb-tag-color ${selectedColor === option.id ? 'is-selected' : ''}" style="--mkb-swatch-color: ${escapeAttribute(option.value)};" data-action="select-tag-color" data-tag="${escapeAttribute(tagKey)}" data-tag-color="${escapeAttribute(option.id)}" aria-label="${escapeAttribute(option.id)} tag color"></button>`
+        )
+        .join('')}
+    </div>
+  `;
 }
 
 function renderMetadata(values) {
@@ -582,6 +716,11 @@ function bindEvents() {
   });
   app.querySelectorAll('[data-sprint-title-input]').forEach((element) => {
     element.addEventListener('keydown', handleSprintTitleInputKeyDown);
+  });
+  app.querySelectorAll('[data-card-tag-submenu-trigger]').forEach((element) => {
+    element.addEventListener('mouseenter', handleCardTagSubmenuOpen);
+    element.addEventListener('focus', handleCardTagSubmenuOpen);
+    element.addEventListener('click', handleCardTagSubmenuOpen);
   });
   app.querySelectorAll('[data-open-link]').forEach((element) => {
     element.addEventListener('click', (event) => {
@@ -638,12 +777,32 @@ function handleAction(event) {
   } else if (action === 'toggle-card-menu') {
     event.stopPropagation();
     toggleCardMenu(target);
+  } else if (action === 'toggle-card-tag') {
+    event.stopPropagation();
+    toggleCardTag(target.dataset.cardPath, target.dataset.tag);
+    saveAndRender();
+  } else if (action === 'toggle-tag-color-menu') {
+    event.stopPropagation();
+    closeCardMenus();
+    state.openTagColorMenu = state.openTagColorMenu === target.dataset.tagMenuId ? null : target.dataset.tagMenuId;
+    render(captureScrollSnapshot());
+  } else if (action === 'select-tag-color') {
+    event.stopPropagation();
+    const tagKey = normalizeTagKey(target.dataset.tag);
+    const colorId = target.dataset.tagColor || '';
+    if (!tagKey) return;
+    if (colorId) state.board.tagColors[tagKey] = colorId;
+    else delete state.board.tagColors[tagKey];
+    state.openTagColorMenu = null;
+    saveAndRender();
   } else if (action === 'delete-card') {
     event.stopPropagation();
     const [sprintIndex, listIndex, cardIndex] = parsePath(target.dataset.cardPath);
     state.board.sprints[sprintIndex].lists[listIndex].cards.splice(cardIndex, 1);
     if (state.editingCard === target.dataset.cardPath) state.editingCard = null;
     closeCardMenus();
+    state.openTagColorMenu = null;
+    state.openCardTagSubmenu = null;
     saveAndRender();
   } else if (action === 'add-card') {
     event.stopPropagation();
@@ -651,6 +810,8 @@ function handleAction(event) {
     state.board.sprints[sprintIndex].lists[listIndex].cards.unshift(makeCard(' ', ['']));
     state.editingCard = `${sprintIndex}:${listIndex}:0`;
     closeCardMenus();
+    state.openTagColorMenu = null;
+    state.openCardTagSubmenu = null;
     saveAndRender();
   }
 }
@@ -804,27 +965,64 @@ function handleListTitleInputKeyDown(event) {
   }
 }
 
-function toggleCardMenu(button) {
-  const actions = button.closest('.mkb-card-actions');
-  const popover = actions?.querySelector('.mkb-card-menu-popover');
-  if (!actions || !popover) return;
+function handleCardTagSubmenuOpen(event) {
+  event.preventDefault();
+  event.stopPropagation();
 
-  const shouldOpen = popover.hidden;
-  closeCardMenus(actions);
-  popover.hidden = !shouldOpen;
-  actions.classList.toggle('is-open', shouldOpen);
-  actions.closest('.mkb-card')?.classList.toggle('has-open-menu', shouldOpen);
-  button.setAttribute('aria-expanded', String(shouldOpen));
+  const trigger = event.currentTarget;
+  const rect = trigger.getBoundingClientRect();
+  const submenuWidth = 156;
+  const gap = 4;
+  const viewportPadding = 8;
+  const maxHeight = Math.min(240, Math.max(80, window.innerHeight - viewportPadding * 2));
+  const rightSideLeft = rect.right + gap;
+  const leftSideLeft = rect.left - submenuWidth - gap;
+  const fitsRight = rightSideLeft + submenuWidth <= window.innerWidth - viewportPadding;
+  const left = Math.max(viewportPadding, fitsRight ? rightSideLeft : leftSideLeft);
+  const top = Math.min(Math.max(viewportPadding, rect.top - 4), window.innerHeight - maxHeight - viewportPadding);
+
+  state.openCardTagSubmenu = {
+    cardPath: trigger.dataset.cardTagSubmenuTrigger,
+    left,
+    top,
+    maxHeight,
+  };
+  render(captureScrollSnapshot());
+}
+
+function toggleCardMenu(button) {
+  const cardPath = button.dataset.cardPath;
+  state.openCardMenu = state.openCardMenu === cardPath ? null : cardPath;
+  state.openCardTagSubmenu = null;
+  render(captureScrollSnapshot());
 }
 
 function closeCardMenus(exceptActions) {
-  app.querySelectorAll('.mkb-card-actions.is-open').forEach((actions) => {
-    if (actions === exceptActions) return;
-    actions.classList.remove('is-open');
-    actions.closest('.mkb-card')?.classList.remove('has-open-menu');
-    actions.querySelector('.mkb-card-menu-popover')?.setAttribute('hidden', '');
-    actions.querySelector('.mkb-card-menu')?.setAttribute('aria-expanded', 'false');
-  });
+  const exceptCardPath = exceptActions?.closest('[data-card-path]')?.dataset.cardPath || null;
+  const shouldCloseCardMenu = state.openCardMenu && state.openCardMenu !== exceptCardPath;
+  const shouldCloseTagSubmenu = !exceptActions && state.openCardTagSubmenu;
+  if (shouldCloseCardMenu) state.openCardMenu = null;
+  if (shouldCloseTagSubmenu || shouldCloseCardMenu) state.openCardTagSubmenu = null;
+  return Boolean(shouldCloseCardMenu || shouldCloseTagSubmenu);
+}
+
+function closeTagColorMenu() {
+  if (!state.openTagColorMenu) return;
+  state.openTagColorMenu = null;
+  render(captureScrollSnapshot());
+}
+
+function toggleCardTag(cardPath, tag) {
+  const card = getCard(cardPath);
+  if (!card) return;
+
+  const tagKey = normalizeTagKey(tag);
+  if (!tagKey) return;
+
+  const index = card.tags.findIndex((existingTag) => normalizeTagKey(existingTag) === tagKey);
+  if (index >= 0) card.tags.splice(index, 1);
+  else card.tags.push(formatTag(tagKey));
+  card.contentLines = serializeCardContentLines(card);
 }
 
 function toggleSprintMenu(sprintIndex) {
@@ -880,8 +1078,11 @@ function handleAppClick(event) {
 
   if (event.target instanceof Element && event.target.closest('.mkb-sprint-menu, .mkb-sprint-title')) return;
   closeSprintMenu();
+  if (event.target instanceof Element && event.target.closest('.mkb-tag-wrap')) return;
+  closeTagColorMenu();
+  if (event.target instanceof Element && event.target.closest('.mkb-card-menu-popover, .mkb-floating-tag-submenu')) return;
   if (event.target instanceof Element && event.target.closest('.mkb-card-actions')) return;
-  closeCardMenus();
+  if (closeCardMenus()) render(captureScrollSnapshot());
 }
 
 function handleKeyDown(event) {
@@ -891,7 +1092,8 @@ function handleKeyDown(event) {
       render(captureScrollSnapshot());
     }
     closeSprintMenu();
-    closeCardMenus();
+    closeTagColorMenu();
+    if (closeCardMenus()) render(captureScrollSnapshot());
   }
 }
 
@@ -1210,7 +1412,7 @@ function persistBoard() {
 
 function getCard(pathValue) {
   const [sprintIndex, listIndex, cardIndex] = parsePath(pathValue);
-  return state.board.sprints[sprintIndex].lists[listIndex].cards[cardIndex];
+  return state.board.sprints[sprintIndex]?.lists[listIndex]?.cards[cardIndex] || null;
 }
 
 function parsePath(value) {
@@ -1240,12 +1442,53 @@ function extractTags(text) {
   return Array.from(new Set((text.match(/(^|\s)(#[A-Za-z0-9/_-]+)/g) || []).map((value) => value.trim())));
 }
 
+function getBoardTags() {
+  const tags = new Map();
+  state.board.sprints.forEach((sprint) => {
+    sprint.lists.forEach((list) => {
+      list.cards.forEach((card) => {
+        card.tags.forEach((tag) => {
+          const tagKey = normalizeTagKey(tag);
+          if (tagKey && !tags.has(tagKey)) tags.set(tagKey, formatTag(tagKey));
+        });
+      });
+    });
+  });
+  return Array.from(tags.values()).sort((first, second) => normalizeTagKey(first).localeCompare(normalizeTagKey(second)));
+}
+
+function getSortedCardTags(card) {
+  const cardTagKeys = new Set(card.tags.map(normalizeTagKey));
+  return getBoardTags()
+    .map((tag) => ({ tag, tagKey: normalizeTagKey(tag), isAssigned: cardTagKeys.has(normalizeTagKey(tag)) }))
+    .sort((first, second) => {
+      if (first.isAssigned !== second.isAssigned) return first.isAssigned ? -1 : 1;
+      return first.tagKey.localeCompare(second.tagKey);
+    });
+}
+
+function normalizeTagKey(tag) {
+  return String(tag || '')
+    .trim()
+    .replace(/^#/, '')
+    .toLowerCase();
+}
+
+function formatTag(tagKey) {
+  const cleanKey = normalizeTagKey(tagKey);
+  return cleanKey ? `#${cleanKey}` : '';
+}
+
 function renderInlineMarkdown(markdown) {
   let html = escapeHtml(markdown);
   html = html.replace(/!?\[([^\]]*)\]\(([^)]+)\)/g, (_match, label, target) => {
     return `<a href="#" data-open-link="${escapeAttribute(target)}">${escapeHtml(label || target)}</a>`;
   });
-  html = html.replace(/(^|\s)(#[A-Za-z0-9/_-]+)/g, (_match, prefix, tag) => `${prefix}<span class="mkb-inline-tag">${escapeHtml(tag)}</span>`);
+  html = html.replace(/(^|\s)(#[A-Za-z0-9/_-]+)/g, (_match, prefix, tag) => {
+    const color = getTagColorValue(state.board.tagColors[normalizeTagKey(tag)]);
+    const style = color ? ` style="--mkb-tag-color: ${escapeAttribute(color)};"` : '';
+    return `${prefix}<span class="mkb-inline-tag"${style}>${escapeHtml(tag)}</span>`;
+  });
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
   return html.replace(/\n/g, '<br>');

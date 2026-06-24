@@ -363,7 +363,11 @@ button {
 }
 
 .mkb-card.has-open-menu {
-  z-index: 20;
+  z-index: 40;
+}
+
+.mkb-card.has-open-tag-menu {
+  z-index: 40;
 }
 
 .mkb-card.is-editing {
@@ -444,6 +448,7 @@ button {
 
 .mkb-card-content {
   min-width: 0;
+  min-height: calc(1em * 1.34);
   overflow-wrap: anywhere;
   line-height: 1.34;
   font-size: 14px;
@@ -543,7 +548,7 @@ button {
   top: 26px;
   right: 0;
   z-index: 30;
-  min-width: 132px;
+  min-width: 156px;
   padding: 4px;
   border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
   border-radius: 6px;
@@ -551,7 +556,8 @@ button {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
 }
 
-.mkb-card-menu-popover button {
+.mkb-card-menu-popover button,
+.mkb-floating-tag-submenu button {
   width: 100%;
   min-height: 28px;
   display: flex;
@@ -571,10 +577,52 @@ button {
 .mkb-menu-icon {
   width: 14px;
   height: 14px;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.mkb-card-menu-submenu {
+  position: relative;
+}
+
+.mkb-card-submenu-trigger {
+  justify-content: space-between;
+}
+
+.mkb-menu-hash-icon {
+  display: grid;
+  place-items: center;
+  color: var(--vscode-descriptionForeground);
+  font-weight: 700;
+}
+
+.mkb-card-submenu-chevron {
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  color: var(--vscode-descriptionForeground);
+}
+
+.mkb-floating-tag-submenu {
+  position: fixed;
+  z-index: 100;
+  width: 156px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
+  border-radius: 6px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.mkb-card-tag-toggle.is-selected .mkb-menu-icon {
+  color: var(--mkb-sprint-color, var(--vscode-foreground));
 }
 
 .mkb-card-menu-popover button:hover,
-.mkb-card-menu-popover button:focus-visible {
+.mkb-card-menu-popover button:focus-visible,
+.mkb-floating-tag-submenu button:hover,
+.mkb-floating-tag-submenu button:focus-visible {
   color: var(--vscode-menu-selectionForeground, var(--vscode-foreground));
   background: var(--vscode-menu-selectionBackground, var(--vscode-toolbar-hoverBackground));
   outline: none;
@@ -613,6 +661,11 @@ button {
   gap: 6px;
 }
 
+.mkb-tag-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
 .mkb-metadata {
   position: relative;
   z-index: 1;
@@ -622,17 +675,78 @@ button {
   padding: 0;
 }
 
-.mkb-tags span,
+.mkb-tag,
 .mkb-inline-tag {
   display: inline-flex;
   align-items: center;
   min-height: 18px;
   padding: 0 7px;
+  border: 0;
   border-radius: 999px;
   color: var(--vscode-badge-foreground);
-  background: color-mix(in srgb, var(--vscode-badge-background) 82%, transparent);
+  background: var(--mkb-tag-color, color-mix(in srgb, var(--vscode-badge-background) 82%, transparent));
+  cursor: pointer;
+  font: inherit;
   font-size: 12px;
   font-weight: 400;
+}
+
+.mkb-inline-tag {
+  cursor: default;
+}
+
+.mkb-tag:hover,
+.mkb-tag:focus-visible {
+  filter: brightness(1.1);
+  outline: none;
+}
+
+.mkb-tag-color-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 35;
+  width: 164px;
+  display: grid;
+  grid-template-columns: repeat(5, 22px);
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
+  border-radius: 10px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.mkb-tag-color-menu[hidden] {
+  display: none;
+}
+
+.mkb-tag-color {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--mkb-swatch-color, color-mix(in srgb, var(--vscode-foreground) 24%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #000000 18%, transparent);
+  cursor: pointer;
+}
+
+.mkb-tag-color.is-default {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--vscode-foreground) 36%, transparent);
+  box-shadow: none;
+}
+
+.mkb-tag-color:hover,
+.mkb-tag-color:focus-visible,
+.mkb-tag-color.is-selected {
+  border-color: var(--vscode-foreground);
+  outline: none;
+}
+
+.mkb-tag-color.is-selected {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--vscode-editorWidget-background) 80%, transparent), 0 0 0 4px var(--mkb-swatch-color, var(--vscode-foreground));
 }
 
 .mkb-metadata {
