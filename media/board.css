@@ -2,6 +2,25 @@
   box-sizing: border-box;
 }
 
+:root {
+  --bs-body-bg: transparent;
+  --bs-body-color: var(--vscode-foreground);
+  --bs-body-font-family: var(--vscode-font-family);
+  --bs-body-font-size: var(--vscode-font-size);
+  --bs-border-color: var(--vscode-panel-border);
+  --bs-card-bg: transparent;
+  --bs-card-color: var(--vscode-foreground);
+  --bs-card-border-color: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
+  --bs-dropdown-bg: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  --bs-dropdown-color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  --bs-dropdown-border-color: var(--vscode-menu-border, var(--vscode-panel-border));
+  --bs-dropdown-link-color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  --bs-dropdown-link-hover-bg: var(--vscode-menu-selectionBackground, var(--vscode-toolbar-hoverBackground));
+  --bs-dropdown-link-hover-color: var(--vscode-menu-selectionForeground, var(--vscode-foreground));
+  --bs-link-color: var(--vscode-textLink-foreground);
+  --bs-link-hover-color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -58,6 +77,7 @@ button {
   height: 24px;
   display: grid;
   place-items: center;
+  padding: 0;
   border: 0;
   border-radius: 6px;
   color: var(--vscode-descriptionForeground);
@@ -88,6 +108,7 @@ button {
   background: transparent;
   font-size: 20px;
   font-weight: 700;
+  line-height: 1.2;
   text-align: left;
   cursor: pointer;
 }
@@ -103,10 +124,31 @@ button {
   height: 18px;
 }
 
-.mkb-sprint-title:hover,
+.mkb-sprint-title:hover {
+  color: var(--mkb-sprint-color, var(--vscode-foreground));
+  background: transparent;
+}
+
+.mkb-sprint-title.btn.show,
+.mkb-sprint-title.btn:active,
+.mkb-sprint-title.btn:first-child:active,
+:not(.btn-check) + .mkb-sprint-title.btn:active {
+  color: var(--mkb-sprint-color, var(--vscode-foreground));
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
 .mkb-sprint-title:focus-visible {
-  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--mkb-sprint-color, var(--vscode-foreground));
+  background: transparent;
   outline: none;
+}
+
+.mkb-sprint-title.dropdown-toggle::after,
+.mkb-card-menu.dropdown-toggle::after,
+.mkb-tag.dropdown-toggle::after {
+  display: none;
 }
 
 .mkb-sprint-title-wrap {
@@ -120,6 +162,7 @@ button {
   left: 0;
   z-index: 30;
   width: 164px;
+  min-width: 164px;
   padding: 10px;
   border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
   border-radius: 10px;
@@ -136,6 +179,7 @@ button {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   font: inherit;
+  font-size: 12px;
 }
 
 .mkb-sprint-title-input:focus {
@@ -218,7 +262,17 @@ button {
   box-shadow: none;
 }
 
-.mkb-sprint-color:hover,
+.mkb-sprint-color:hover {
+  border-color: transparent;
+  background: var(--mkb-swatch-color, color-mix(in srgb, var(--vscode-foreground) 24%, transparent));
+  outline: none;
+}
+
+.mkb-sprint-color.is-default:hover {
+  border-color: color-mix(in srgb, var(--vscode-foreground) 36%, transparent);
+  background: transparent;
+}
+
 .mkb-sprint-color:focus-visible,
 .mkb-sprint-color.is-selected {
   border-color: var(--vscode-foreground);
@@ -236,7 +290,6 @@ button {
 
 .mkb-sprint.is-collapsed {
   padding-bottom: 4px;
-  border-bottom: 1px solid var(--vscode-panel-border);
 }
 
 .mkb-lists {
@@ -253,7 +306,9 @@ button {
   min-width: 270px;
   max-width: 330px;
   min-height: 116px;
+  border: 0;
   border-radius: 8px;
+  color: var(--vscode-foreground);
   background: transparent;
 }
 
@@ -267,31 +322,44 @@ button {
   cursor: grab;
 }
 
-.mkb-list-header h2 {
+.mkb-list-title {
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  min-height: calc(14px * 1.25);
+  color: var(--vscode-foreground);
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.25;
+  cursor: grab;
+}
+
+.mkb-list-title-text {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
+  cursor: text;
 }
 
 .mkb-list-title-input {
   width: 100%;
   min-width: 0;
-  height: 26px;
-  padding: 3px 6px;
-  border: 1px solid var(--vscode-input-border, transparent);
-  border-radius: 6px;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  font: inherit;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--vscode-font-family);
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.25;
+  outline: none;
+  cursor: text;
+  user-select: text;
 }
 
 .mkb-list-title-input:focus {
-  border-color: var(--vscode-focusBorder);
   outline: none;
 }
 
@@ -300,6 +368,7 @@ button {
   height: 24px;
   display: grid;
   place-items: center;
+  padding: 0;
   border: 0;
   border-radius: 6px;
   color: var(--vscode-descriptionForeground);
@@ -355,6 +424,7 @@ button {
   overflow: visible;
   border: 1px solid color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
   border-radius: 8px;
+  color: var(--vscode-foreground);
   background: rgba(255, 255, 255, 0.06);
   background: color-mix(in srgb, var(--vscode-editor-background) 72%, transparent);
   box-shadow: 0 5px 16px rgba(0, 0, 0, 0.12);
@@ -362,8 +432,9 @@ button {
   transition: border-color 0.16s ease, background-color 0.16s ease, opacity 0.16s ease, transform 0.16s ease;
 }
 
+.mkb-card:has(.dropdown-menu.show),
 .mkb-card.has-open-menu {
-  z-index: 40;
+  z-index: 1000;
 }
 
 .mkb-card.has-open-tag-menu {
@@ -398,7 +469,7 @@ button {
 
 .mkb-card-main {
   position: relative;
-  z-index: 1;
+  z-index: 5;
   display: grid;
   grid-template-columns: 24px 1fr 24px;
   gap: 8px;
@@ -406,44 +477,50 @@ button {
   padding: 12px 10px 8px;
 }
 
+.mkb-card:has(.mkb-card-menu-popover.show) .mkb-card-main,
+.mkb-card:has(.mkb-tag-color-menu.show) .mkb-card-footer {
+  z-index: 20;
+}
+
 .mkb-checkbox {
+  --bs-btn-active-bg: transparent;
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-active-color: var(--mkb-sprint-color, var(--vscode-foreground));
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-color: color-mix(in srgb, var(--vscode-foreground) 38%, transparent);
+  --bs-btn-hover-bg: transparent;
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-hover-color: color-mix(in srgb, var(--vscode-foreground) 38%, transparent);
   width: 19px;
   height: 19px;
   margin-top: 0;
   padding: 0;
-  position: relative;
-  border: 2px solid color-mix(in srgb, var(--vscode-foreground) 34%, transparent);
-  border-radius: 50%;
+  border: 0;
+  color: color-mix(in srgb, var(--vscode-foreground) 38%, transparent);
   background: transparent;
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+  transition: color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
 }
 
 .mkb-checkbox.is-checked {
-  border-color: var(--mkb-sprint-color, var(--vscode-foreground));
-  background: color-mix(in srgb, var(--mkb-sprint-color, var(--vscode-foreground)) 18%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mkb-sprint-color, var(--vscode-foreground)) 16%, transparent);
+  color: var(--mkb-sprint-color, var(--vscode-foreground));
 }
 
-.mkb-checkbox.is-checked::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border-radius: inherit;
-  background: var(--mkb-sprint-color, var(--vscode-foreground));
+.mkb-checkbox .mkb-icon {
+  width: 19px;
+  height: 19px;
 }
 
-.mkb-checkbox:hover,
 .mkb-checkbox:focus-visible {
-  border-color: color-mix(in srgb, var(--vscode-foreground) 52%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+  color: color-mix(in srgb, var(--vscode-foreground) 38%, transparent);
   outline: none;
 }
 
-.mkb-checkbox.is-checked:hover,
 .mkb-checkbox.is-checked:focus-visible {
-  border-color: var(--mkb-sprint-color, var(--vscode-foreground));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--mkb-sprint-color, var(--vscode-foreground)) 18%, transparent);
+  color: var(--mkb-sprint-color, var(--vscode-foreground));
 }
 
 .mkb-card-content {
@@ -538,17 +615,16 @@ button {
 }
 
 .mkb-card-menu:hover,
+.mkb-card-menu.show,
 .mkb-card-actions.is-open .mkb-card-menu {
   color: var(--vscode-foreground);
   background: var(--vscode-toolbar-hoverBackground);
 }
 
 .mkb-card-menu-popover {
-  position: absolute;
-  top: 26px;
-  right: 0;
-  z-index: 30;
+  z-index: 1080;
   min-width: 156px;
+  overflow: hidden;
   padding: 4px;
   border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
   border-radius: 6px;
@@ -556,8 +632,7 @@ button {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
 }
 
-.mkb-card-menu-popover button,
-.mkb-floating-tag-submenu button {
+.mkb-card-menu-popover .dropdown-item {
   width: 100%;
   min-height: 28px;
   display: flex;
@@ -574,6 +649,17 @@ button {
   text-align: left;
 }
 
+.mkb-card-menu-header {
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 4px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .mkb-menu-icon {
   width: 14px;
   height: 14px;
@@ -581,48 +667,21 @@ button {
   flex: 0 0 auto;
 }
 
-.mkb-card-menu-submenu {
-  position: relative;
-}
-
-.mkb-card-submenu-trigger {
-  justify-content: space-between;
-}
-
 .mkb-menu-hash-icon {
-  display: grid;
-  place-items: center;
-  color: var(--vscode-descriptionForeground);
-  font-weight: 700;
-}
-
-.mkb-card-submenu-chevron {
-  width: 12px;
-  height: 12px;
-  margin-left: auto;
   color: var(--vscode-descriptionForeground);
 }
 
-.mkb-floating-tag-submenu {
-  position: fixed;
-  z-index: 100;
-  width: 156px;
+.mkb-card-tag-list {
+  max-height: 210px;
   overflow-y: auto;
-  padding: 4px;
-  border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border));
-  border-radius: 6px;
-  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
 }
 
 .mkb-card-tag-toggle.is-selected .mkb-menu-icon {
   color: var(--mkb-sprint-color, var(--vscode-foreground));
 }
 
-.mkb-card-menu-popover button:hover,
-.mkb-card-menu-popover button:focus-visible,
-.mkb-floating-tag-submenu button:hover,
-.mkb-floating-tag-submenu button:focus-visible {
+.mkb-card-menu-popover .dropdown-item:hover,
+.mkb-card-menu-popover .dropdown-item:focus-visible {
   color: var(--vscode-menu-selectionForeground, var(--vscode-foreground));
   background: var(--vscode-menu-selectionBackground, var(--vscode-toolbar-hoverBackground));
   outline: none;
@@ -636,6 +695,10 @@ button {
   align-items: stretch;
   gap: 6px;
   padding: 0 10px 10px 40px;
+}
+
+.mkb-card-footer.is-tagless {
+  margin-top: -4px;
 }
 
 .mkb-card-plan {
@@ -677,6 +740,16 @@ button {
 
 .mkb-tag,
 .mkb-inline-tag {
+  --bs-badge-color: var(--vscode-badge-foreground);
+  --bs-btn-active-bg: var(--mkb-tag-color, color-mix(in srgb, var(--vscode-badge-background) 82%, transparent));
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-active-color: var(--vscode-badge-foreground);
+  --bs-btn-bg: var(--mkb-tag-color, color-mix(in srgb, var(--vscode-badge-background) 82%, transparent));
+  --bs-btn-border-color: transparent;
+  --bs-btn-color: var(--vscode-badge-foreground);
+  --bs-btn-hover-bg: var(--mkb-tag-color, color-mix(in srgb, var(--vscode-badge-background) 82%, transparent));
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-hover-color: var(--vscode-badge-foreground);
   display: inline-flex;
   align-items: center;
   min-height: 18px;
@@ -696,8 +769,19 @@ button {
 }
 
 .mkb-tag:hover,
+.mkb-tag.show,
+.mkb-tag.btn:active,
+.mkb-tag.btn:first-child:active,
+:not(.btn-check) + .mkb-tag.btn:active {
+  color: var(--vscode-badge-foreground);
+  background: var(--mkb-tag-color, color-mix(in srgb, var(--vscode-badge-background) 82%, transparent));
+  border-color: transparent;
+  filter: none;
+  box-shadow: none;
+}
+
 .mkb-tag:focus-visible {
-  filter: brightness(1.1);
+  filter: none;
   outline: none;
 }
 
@@ -707,7 +791,7 @@ button {
   left: 0;
   z-index: 35;
   width: 164px;
-  display: grid;
+  min-width: 164px;
   grid-template-columns: repeat(5, 22px);
   gap: 8px;
   padding: 10px;
@@ -717,8 +801,8 @@ button {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
 }
 
-.mkb-tag-color-menu[hidden] {
-  display: none;
+.mkb-tag-color-menu.show {
+  display: grid;
 }
 
 .mkb-tag-color {
@@ -738,7 +822,17 @@ button {
   box-shadow: none;
 }
 
-.mkb-tag-color:hover,
+.mkb-tag-color:hover {
+  border-color: transparent;
+  background: var(--mkb-swatch-color, color-mix(in srgb, var(--vscode-foreground) 24%, transparent));
+  outline: none;
+}
+
+.mkb-tag-color.is-default:hover {
+  border-color: color-mix(in srgb, var(--vscode-foreground) 36%, transparent);
+  background: transparent;
+}
+
 .mkb-tag-color:focus-visible,
 .mkb-tag-color.is-selected {
   border-color: var(--vscode-foreground);
@@ -759,9 +853,7 @@ button {
   gap: 4px;
   align-items: center;
   min-height: 18px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--vscode-editor-background) 72%, transparent);
+  padding: 0;
 }
 
 .mkb-metadata dt,

@@ -1,17 +1,19 @@
 ---
 kanbanTagColors:
-  ux: blue
+  agents: blue
+  docs: blue
+  packaging: green
+  ux: red
 ---
 
-# v0.1.1 <!-- mkb-color: green; mkb-icon: rocket -->
+# v0.1.1 <!-- mkb-color: red; mkb-icon: rocket -->
 
 ## todo
 
-- [ ] 
-- [ ] tag colors, remove tags #tag
+- [x] tag colors, remove tags #tag #accessibility
 - [x] Cant click on empty card to add text
 - [ ] change checkbox icons
-- [x] Sprint Icons
+- [ ] Sprint Icons
 - [ ] Add sprint list templates [plan](plans/sprint-list-templates.md)
 
 ## doing
@@ -19,26 +21,26 @@ kanbanTagColors:
 
 ## done
 
-- [x] Define plan frontmatter defaults [plan](plans/plan-frontmatter-defaults.md)
+- [ ] Define plan frontmatter defaults [plan](plans/plan-frontmatter-defaults.md)
 
-# example-v0.1-polish
+# example-v0.1-polish <!-- mkb-color: orange; mkb-icon: package -->
 
 ## inbox
 
-- [ ] Tighten empty-card edit placeholder behavior [plan](plans/empty-card-edit-placeholder.md) #ux #docs
+- [ ] Tighten empty-card edit placeholder behavior [plan](plans/empty-card-edit-placeholder.md) #ux #docs #accessibility
 - [ ] Verify click-away save does not conflict with card menu actions [plan](plans/click-away-save-menu.md) #editing #regression
 
 ## doing
 
-- [x] Package local development workflow
-	document Extension Development Host launch steps
-	document local VSIX install path once packaging exists
-	[plan](plans/local-development-workflow.md) #docs #packaging
+- [ ] Confirm canonical board format in README and AGENTS files [plan](plans/canonical-board-format.md) #docs #agents
 - [ ] Review drag placeholder sizing across card heights [plan](plans/drag-placeholder-sizing.md) #drag-drop #ux
 
 ## review
 
-- [ ] Confirm canonical board format in README and AGENTS files [plan](plans/canonical-board-format.md) #docs #agents
+- [x] Package local development workflow
+	document Extension Development Host launch steps
+	document local VSIX install path once packaging exists
+	[plan](plans/local-development-workflow.md) #docs #agents #editing
 
 ## done
 
@@ -50,19 +52,19 @@ kanbanTagColors:
 ## inbox
 
 - [ ] Add explicit save and cancel controls for inline card editing [plan](plans/edit-save-cancel-controls.md) #editing #ux
-- [ ] Create a local packaging script for manual installation [plan](plans/local-package-script.md) #packaging
+- [ ] Create a local packaging script for manual installation [plan](plans/local-package-script.md)
 
 ## ready
+
+- [ ] Consider configurable board filename conventions [plan](plans/board-filename-conventions.md) #settings
+- [ ] Add keyboard navigation for cards and lists [plan](plans/keyboard-navigation.md) #accessibility #ux
+
+## later
 
 - [ ] Decide plan-file creation workflow
 	keep extension behavior minimal
 	document optional agent workflow separately
 	[plan](plans/plan-file-workflow.md) #plans #agents
-- [ ] Add keyboard navigation for cards and lists [plan](plans/keyboard-navigation.md) #accessibility #ux
-
-## later
-
-- [ ] Consider configurable board filename conventions [plan](plans/board-filename-conventions.md) #settings
 - [ ] Explore test harness for parser and serializer round trips [plan](plans/parser-round-trip-tests.md) #testing
 
 # example-backlog

@@ -196,6 +196,8 @@ class BoardSession {
   getHtml() {
     const webview = this.panel.webview;
     const nonce = getNonce();
+    const bootstrapStyleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'vendor', 'bootstrap', 'bootstrap.min.css'));
+    const bootstrapScriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'vendor', 'bootstrap', 'bootstrap.bundle.min.js'));
     const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'board.css'));
     const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'board.js'));
 
@@ -205,6 +207,7 @@ class BoardSession {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
+  <link href="${bootstrapStyleUri}" rel="stylesheet">
   <link href="${styleUri}" rel="stylesheet">
   <title>Markdown Kanban</title>
 </head>
@@ -212,6 +215,7 @@ class BoardSession {
   <main id="app" class="mkb-app">
     <div class="mkb-loading">Loading board...</div>
   </main>
+  <script nonce="${nonce}" src="${bootstrapScriptUri}"></script>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
