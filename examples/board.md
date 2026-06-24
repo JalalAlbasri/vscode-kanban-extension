@@ -1,7 +1,12 @@
-# v0.1.1 <!-- mkb-color: green -->
+# v0.1.1 <!-- mkb-color: green; mkb-icon: rocket -->
 
 ## todo
 
+- [ ] 
+- [ ] tag colors, remove tags
+- [ ] Cant click on empty card to add text
+- [ ] change checkbox icons
+- [ ] Sprint Icons
 - [ ] Add sprint list templates [plan](plans/sprint-list-templates.md)
 
 ## doing
@@ -20,7 +25,7 @@
 
 ## doing
 
-- [ ] Package local development workflow
+- [x] Package local development workflow
 	document Extension Development Host launch steps
 	document local VSIX install path once packaging exists
 	[plan](plans/local-development-workflow.md) #docs #packaging

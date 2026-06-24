@@ -22,7 +22,8 @@
       {
         "command": "markdownKanban.openBoard",
         "title": "Open as Kanban Board",
-        "category": "Markdown Kanban"
+        "category": "Markdown Kanban",
+        "icon": "$(symbol-structure)"
       },
       {
         "command": "markdownKanban.openSource",
